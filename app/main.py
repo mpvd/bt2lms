@@ -202,7 +202,7 @@ async def watch_test():
             st = await lms.status(s["lms_url"], s["player_id"])
         except Exception:
             continue
-        is_test = st["power"] and "/test.mp3" in st["url"]
+        is_test = "/test." in st["url"]       # a stopped player shows the playlist address (.m3u)
         if is_test and st["mode"] == "play":
             S.player.cancel()
             if not t:
@@ -216,7 +216,7 @@ async def watch_test():
         S.testing = None
         S.notify()
         if is_test:
-            S.player.release_in(TEST_RELEASE, "/test.mp3")
+            S.player.release_in(TEST_RELEASE, "/test.")
         else:
             S.player.forget()
 

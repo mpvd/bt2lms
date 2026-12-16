@@ -27,8 +27,11 @@ class Borrowed:
         s = self.settings
         if remember and self.snapshot is None:
             st = await lms.status(s["lms_url"], s["player_id"])
-            self.snapshot = {"lms": s["lms_url"], "player": s["player_id"], "mode": st["mode"], "power": st["power"]}
+            self.snapshot = {"lms": s["lms_url"], "player": s["player_id"], "mode": st["mode"], "power": st["power"],
+                             "repeat": st["repeat"], "shuffle": st["shuffle"]}
         await lms.preview(s["lms_url"], s["player_id"], playlist_url, title)
+        if remember and self.snapshot["repeat"] != 0:      # else the one-entry preview would loop for ever
+            await lms.command(s["lms_url"], s["player_id"], ["playlist", "repeat", "0"])
 
     def cancel(self):
         if self.task:
@@ -76,6 +79,9 @@ class Borrowed:
             await lms.stop_preview(lms_url, player)
             await asyncio.sleep(1)
             st = await lms.status(lms_url, player)
+            for key in ("repeat", "shuffle"):      # the player's own settings as they were
+                if st[key] != snap[key]:
+                    await lms.command(lms_url, player, ["playlist", key, str(snap[key])])
             if off or not snap["power"]:
                 await lms.command(lms_url, player, ["power", "0"])
             elif snap["mode"] == "play" and st["mode"] != "play":
@@ -105,7 +111,7 @@ class Borrowed:
         seconds = time.monotonic() - (self.session_start or time.monotonic())
         self.session_start = None
         if not s["restore_enabled"]:
-            self.stop_in(STOP_DELAY, "/stream.mp3")
+            self.stop_in(STOP_DELAY, "/stream.")
             return
         limit = s["restore_limit_s"]
-        self.release_in(max(1, s["disconnect_delay_s"]), "/stream.mp3", off=not (limit == 0 or seconds < limit))
+        self.release_in(max(1, s["disconnect_delay_s"]), "/stream.", off=not (limit == 0 or seconds < limit))

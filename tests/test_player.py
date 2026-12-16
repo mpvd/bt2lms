@@ -7,12 +7,13 @@ from player import Borrowed
 class Fake:
     """A pretend LMS: keeps state, records commands."""
     def __init__(self, mode="play", power=True, url="http://x/other.mp3"):
-        self.mode, self.power, self.url, self.log = mode, power, url, []
+        self.mode, self.power, self.url, self.log, self.repeat = mode, power, url, [], 2
 
     async def rpc(self, addr, player, cmd):
         self.log.append(cmd)
         if cmd[0] == "status":
-            return {"mode": self.mode, "power": 1 if self.power else 0, "playlist_loop": [{"url": self.url}]}
+            return {"mode": self.mode, "power": 1 if self.power else 0, "playlist_loop": [{"url": self.url}],
+                    "playlist repeat": self.repeat, "playlist shuffle": 0}
         if cmd[:2] == ["playlist", "preview"]:
             if cmd[2] == "cmd:stop":
                 self.url, self.mode = "http://x/queue.mp3", "stop"      # queue back, stopped
@@ -20,6 +21,8 @@ class Fake:
                 self.url, self.mode, self.power = "http://x/stream.mp3", "play", True
         elif cmd[0] == "power":
             self.power = cmd[1] == "1"
+        elif cmd[:2] == ["playlist", "repeat"]:
+            self.repeat = int(cmd[2])
         elif cmd[0] == "stop":
             self.mode = "stop"
         elif cmd[0] == "play":
@@ -44,6 +47,11 @@ class T(unittest.IsolatedAsyncioTestCase):
     async def test_playing_before_resumes(self):
         await self.b.bt_connected("u", "t"); self.b.bt_disconnected(); await self.wait()
         self.assertEqual((self.f.mode, self.f.power), ("play", True))
+
+    async def test_repeat_restored(self):
+        await self.b.bt_connected("u", "t"); self.assertEqual(self.f.repeat, 0)
+        self.b.bt_disconnected(); await self.wait()
+        self.assertEqual(self.f.repeat, 2)
 
     async def test_off_before_goes_off(self):
         self.f.mode, self.f.power = "stop", False
