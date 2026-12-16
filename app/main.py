@@ -175,7 +175,7 @@ async def api_test(request):
         else:
             url = S.stream_url(request).replace("/stream.mp3", "/test.m3u")
             await lms.preview(s["lms_url"], s["player_id"], url, "Ode an die Freude (Test)")
-            S.testing = {"until": time.monotonic() + melody.SECONDS + 4, "start": time.monotonic(), "seen": False}
+            S.testing = {"start": time.monotonic()}
     except Exception as e:
         return web.json_response({"error": str(e)}, status=502)
     S.notify()
@@ -183,31 +183,37 @@ async def api_test(request):
 
 
 async def watch_test():
-    """Notices when the test melody is over or someone pressed pause/stop (or chose something else) at the player.
-    Then the queue is given back ("preview cmd:stop"), as lms-kontrol does."""
+    """Keeps the GUI in step with the player: the test melody counts as running while the player plays it, whoever
+    pressed play (GUI or the player itself). Pause/stop at the player only ends the display; the queue is given
+    back ("preview cmd:stop", as lms-kontrol does) when the melody ended by itself or something else took over."""
     while True:
         await asyncio.sleep(1)
-        t = S.testing
-        if not t:
-            continue
         s = S.settings
-        done = time.monotonic() > t["until"]
+        if not (s["lms_url"] and s["player_id"]):
+            continue
+        now, t = time.monotonic(), S.testing
         try:
             st = await lms.status(s["lms_url"], s["player_id"])
-            playing = st["mode"] == "play" and st["power"] and "/test.mp3" in st["url"]
-            if playing:
-                t["seen"] = True
-            elif t["seen"] or time.monotonic() - t["start"] > 6:
-                done = True
         except Exception:
-            done = done or time.monotonic() - t["start"] > 6
-        if done and S.testing is t:
-            S.testing = None
+            continue
+        is_test = st["power"] and "/test.mp3" in st["url"]
+        playing = is_test and st["mode"] == "play"
+        if playing:
+            if not t:
+                S.testing = {"start": now}
+                S.notify()
+            else:
+                t["seen"] = True
+            continue
+        if not t or (now - t["start"] < 6 and not t.get("seen")):
+            continue                      # just started from the GUI, player not playing yet
+        S.testing = None
+        S.notify()
+        if not is_test or now - t["start"] >= melody.SECONDS - 1:
             try:
                 await lms.stop_preview(s["lms_url"], s["player_id"])
             except Exception:
                 pass
-            S.notify()
 
 
 @routes.get("/test.m3u")
