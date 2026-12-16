@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>bt2lms</title>
+<style>
+:root{
+  --bg:#0b0e14;--bg2:#121722;--card:#171d2b;--card2:#1d2536;--line:#262f44;
+  --tx:#e8ecf5;--mut:#8a94ab;--acc:#5b8cff;--acc2:#8b5bff;
+  --ok:#34d399;--warn:#fbbf24;--bad:#f87171;--r:18px;
+  --shadow:0 8px 30px rgba(0,0,0,.35);
+}
+:root[data-theme=light]{
+  --bg:#eef1f7;--bg2:#e6eaf3;--card:#fff;--card2:#f4f6fb;--line:#dbe1ee;
+  --tx:#161b29;--mut:#5d6882;--acc:#3b6df0;--acc2:#7a4cf0;--shadow:0 8px 30px rgba(30,45,90,.10);
+}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:
+  radial-gradient(900px 500px at 10% -10%,color-mix(in srgb,var(--acc) 18%,transparent),transparent),
+  radial-gradient(700px 420px at 100% 0%,color-mix(in srgb,var(--acc2) 14%,transparent),transparent),var(--bg);
+  color:var(--tx);min-height:100vh;padding:0 0 60px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:12px;padding:20px 0 14px;position:sticky;top:0;z-index:5;
+  backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 6px 20px color-mix(in srgb,var(--acc) 45%,transparent)}
+.logo svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:1.25rem;letter-spacing:.2px}
+h1 small{display:block;font-size:.75rem;font-weight:500;color:var(--mut);letter-spacing:0}
+.sp{flex:1}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:8px 14px;font:inherit;font-size:.85rem;cursor:pointer}
+.chip:hover{border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-top:16px;box-shadow:var(--shadow)}
+.card h2{font-size:.78rem;text-transform:uppercase;letter-spacing:1.4px;color:var(--mut);font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.hero{display:flex;align-items:center;gap:18px}
+.orb{width:74px;height:74px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--card2);border:2px solid var(--line);position:relative}
+.orb svg{width:32px;height:32px;fill:none;stroke:var(--mut);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.orb.on{border-color:var(--ok);box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 14%,transparent)}
+.orb.on svg{stroke:var(--ok)}
+.orb.pair{border-color:var(--acc)}.orb.pair svg{stroke:var(--acc)}
+.orb.pair::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--acc);animation:ping 1.6s infinite}
+.orb.err{border-color:var(--bad)}.orb.err svg{stroke:var(--bad)}
+@keyframes ping{from{transform:scale(.9);opacity:.9}to{transform:scale(1.25);opacity:0}}
+.hero h3{font-size:1.25rem}
+.hero p{color:var(--mut);font-size:.92rem;margin-top:2px}
+.eq{display:inline-flex;gap:3px;align-items:flex-end;height:16px;margin-left:8px;vertical-align:middle}
+.eq i{width:3px;background:var(--ok);border-radius:2px;animation:eq 1s infinite ease-in-out;height:30%}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}.eq i:nth-child(4){animation-delay:.1s}
+@keyframes eq{0%,100%{height:25%}50%{height:100%}}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:18px}
+.kv{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kv span{display:block;font-size:.72rem;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+.kv b{display:flex;align-items:center;gap:8px;font-weight:600;margin-top:3px;word-break:break-all}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}
+label{display:block;font-size:.85rem;color:var(--mut);margin:14px 0 6px}
+label:first-of-type{margin-top:0}
+input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:13px 14px;font:inherit;min-height:48px}
+input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,transparent);border-color:var(--acc)}
+.seg{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mut);padding:11px;border-radius:9px;font:inherit;cursor:pointer;min-height:44px}
+.seg button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0;margin-top:14px}
+.row b{font-weight:600}.row small{display:block;color:var(--mut)}
+.sw{position:relative;width:54px;height:32px;flex:none}
+.sw input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer;z-index:1;min-height:0}
+.sw i{position:absolute;inset:0;border-radius:999px;background:var(--card2);border:1px solid var(--line);transition:.2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--mut);transition:.2s}
+.sw input:checked+i{background:var(--acc);border-color:var(--acc)}
+.sw input:checked+i::after{left:25px;background:#fff}
+.btn{width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-weight:700;font-size:1.02rem;cursor:pointer;color:#fff;min-height:54px;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 35%,transparent)}
+.btn:active{transform:scale(.99)}
+.btn.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line);box-shadow:none}
+.bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:99px;transition:width 1s linear}
+.dev{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.dev:first-of-type{border-top:0}
+.dev .ic{width:40px;height:40px;border-radius:12px;background:var(--card2);display:grid;place-items:center;flex:none}
+.dev .ic svg{width:20px;height:20px;fill:none;stroke:var(--tx);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dev div{flex:1;min-width:0}.dev b{display:block}.dev small{color:var(--mut)}
+.x{border:1px solid var(--line);background:transparent;color:var(--bad);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;font-size:.85rem}
+.badge{font-size:.7rem;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);font-weight:700}
+.hint{color:var(--mut);font-size:.82rem;margin-top:8px}
+.demo{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:6px;background:var(--card);border:1px dashed var(--acc);border-radius:99px;padding:6px 8px;box-shadow:var(--shadow);font-size:.75rem;align-items:center;color:var(--mut)}
+.demo button{border:0;border-radius:99px;padding:7px 12px;background:var(--card2);color:var(--tx);cursor:pointer;font:inherit;font-size:.78rem}
+.demo button.on{background:var(--acc);color:#fff}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.hero{gap:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+  <h1>bt2lms<small data-i="sub"></small></h1>
+  <div class="sp"></div>
+  <button class="chip" id="lang">DE</button>
+  <button class="chip" id="theme" aria-label="theme">◐</button>
+</header>
+
+<section class="card">
+  <div class="hero">
+    <div class="orb" id="orb"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+    <div><h3 id="hTitle"></h3><p id="hSub"></p></div>
+  </div>
+  <div class="grid">
+    <div class="kv"><span data-i="adapter"></span><b id="kAdapter"></b></div>
+    <div class="kv"><span data-i="codec"></span><b id="kCodec"></b></div>
+    <div class="kv"><span data-i="stream"></span><b id="kStream"></b></div>
+    <div class="kv"><span data-i="lms"></span><b id="kLms"></b></div>
+    <div class="kv" style="grid-column:1/-1"><span data-i="target"></span><b id="kTarget"></b></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 data-i="devices"></h2>
+  <button class="btn" id="pairBtn"></button>
+  <div class="bar" id="bar" hidden><i id="barI"></i></div>
+  <p class="hint" data-i="pairHint"></p>
+  <div id="devList" style="margin-top:14px"></div>
+</section>
+
+<section class="card">
+  <h2 data-i="settings"></h2>
+  <label data-i="lmsAddr"></label>
+  <input value="lms.example:9000">
+  <label data-i="player"></label>
+  <select><option>Wohnzimmer</option><option>Küche</option><option>Büro</option></select>
+  <label data-i="btName"></label>
+  <input value="LMS Wohnzimmer">
+  <label data-i="bitrate"></label>
+  <div class="seg" id="seg"><button>192</button><button class="on">256</button><button>320</button></div>
+  <div class="row"><div><b data-i="stopOn"></b><small data-i="stopOnSub"></small></div>
+    <label class="sw"><input type="checkbox" checked><i></i></label></div>
+  <label data-i="url"></label>
+  <input value="http://192.0.2.12:8090/stream.mp3">
+  <p class="hint" data-i="urlHint"></p>
+  <button class="btn" style="margin-top:18px" data-i="save"></button>
+</section>
+</div>
+
+<div class="demo"><span>Demo:</span>
+  <button data-s="idle">Idle</button><button data-s="pair">Pairing</button>
+  <button data-s="play" class="on">Streaming</button><button data-s="err">Fehler</button></div>
+
+<script>
+const T={
+de:{sub:"Bluetooth-Lautsprecher für Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Ziel-Player",
+ devices:"Geräte",settings:"Einstellungen",pair:"120 s koppelbar",pairing:"Koppeln aktiv – noch {n} s",pairHint:"Gerät am Handy unter Bluetooth suchen und auswählen.",
+ lmsAddr:"LMS-Adresse",player:"Ziel-Player",btName:"Bluetooth-Name",bitrate:"MP3-Bitrate (kbit/s)",stopOn:"Stopp beim Trennen",stopOnSub:"Player anhalten, wenn das Handy getrennt wird",
+ url:"Stream-URL",urlHint:"Automatisch ermittelt – nur ändern, wenn der LMS die Adresse nicht erreicht.",save:"Speichern",remove:"Entfernen",
+ hIdle:"Bereit",hIdleS:"Wartet auf ein Handy",hPair:"Koppelmodus",hPairS:"Sichtbar für neue Geräte",hPlay:"Pixel 8 verbunden",hPlayS:"Streamt zu Wohnzimmer",hErr:"LMS nicht erreichbar",hErrS:"Handy verbunden, Ton kommt nicht an",
+ ok:"OK",none:"–",off:"Aus",running:"läuft",connected:"verbunden",paired:"gekoppelt",lastSeen:"zuletzt verbunden"},
+en:{sub:"Bluetooth speaker for Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Target player",
+ devices:"Devices",settings:"Settings",pair:"Pairable for 120 s",pairing:"Pairing active – {n} s left",pairHint:"Search for the device in your phone's Bluetooth list and select it.",
+ lmsAddr:"LMS address",player:"Target player",btName:"Bluetooth name",bitrate:"MP3 bitrate (kbit/s)",stopOn:"Stop on disconnect",stopOnSub:"Pause the player when the phone disconnects",
+ url:"Stream URL",urlHint:"Detected automatically – change only if the LMS cannot reach it.",save:"Save",remove:"Remove",
+ hIdle:"Ready",hIdleS:"Waiting for a phone",hPair:"Pairing mode",hPairS:"Visible to new devices",hPlay:"Pixel 8 connected",hPlayS:"Streaming to Wohnzimmer",hErr:"LMS unreachable",hErrS:"Phone connected, audio not arriving",
+ ok:"OK",none:"–",off:"Off",running:"running",connected:"connected",paired:"paired",lastSeen:"last connected"}};
+let lang=(navigator.language||"de").startsWith("en")?"en":"de", st="play", left=84;
+const $=id=>document.getElementById(id), t=k=>T[lang][k];
+const dotv=(c,x)=>`<span class="dot ${c}"></span>${x}`;
+const eq='<span class="eq"><i></i><i></i><i></i><i></i></span>';
+const phone='<svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>';
+function render(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
+  $("lang").textContent=lang.toUpperCase();
+  const conn=st==="play"||st==="err";
+  $("orb").className="orb "+({idle:"",pair:"pair",play:"on",err:"err"}[st]);
+  $("hTitle").textContent=t({idle:"hIdle",pair:"hPair",play:"hPlay",err:"hErr"}[st]);
+  $("hSub").textContent=t({idle:"hIdleS",pair:"hPairS",play:"hPlayS",err:"hErrS"}[st]);
+  $("kAdapter").innerHTML=dotv("ok","hci0 · UB500");
+  $("kCodec").innerHTML=conn?dotv("ok","AAC · 44,1 kHz"):dotv("",t("none"));
+  $("kStream").innerHTML=st==="play"?dotv("ok",t("running")+eq):dotv("",t("off"));
+  $("kLms").innerHTML=st==="err"?dotv("bad","192.0.2.10:9000"):dotv("ok","192.0.2.10:9000");
+  $("kTarget").innerHTML=dotv(st==="err"?"warn":"ok","Wohnzimmer");
+  const p=st==="pair";
+  $("pairBtn").textContent=p?t("pairing").replace("{n}",left):t("pair");
+  $("pairBtn").className="btn"+(p?" ghost":"");
+  $("bar").hidden=!p; $("barI").style.width=(left/120*100)+"%";
+  $("devList").innerHTML=[["Pixel 8",conn],["Galaxy Tab S9",false]].map(([n,c])=>
+   `<div class="dev"><div class="ic">${phone}</div><div><b>${n}</b><small>${c?"":t("paired")}</small></div>${c?`<span class="badge">${t("connected")}</span>`:""}<button class="x">${t("remove")}</button></div>`).join("");
+}
+document.querySelectorAll(".demo button").forEach(b=>b.onclick=()=>{
+  st=b.dataset.s;left=84;document.querySelectorAll(".demo button").forEach(x=>x.classList.toggle("on",x===b));render()});
+$("lang").onclick=()=>{lang=lang==="de"?"en":"de";render()};
+$("theme").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light"};
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b))});
+document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
+setInterval(()=>{if(st==="pair"){left=left>0?left-1:119;render()}},1000);
+render();
+</script>
+</body>
+</html>
