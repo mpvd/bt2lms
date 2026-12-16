@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- SPDX-FileCopyrightText: 2026 mpvd -->
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3daee9"/>
+      <stop offset="1" stop-color="#1d7fb8"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="url(#bg)"/>
+  <rect x="15" y="16" width="20" height="32" rx="4" fill="#fcfcfc"/>
+  <circle cx="25" cy="38" r="6" fill="#1d7fb8"/>
+  <circle cx="25" cy="38" r="2.2" fill="#fcfcfc"/>
+  <circle cx="25" cy="24.5" r="3" fill="#1d7fb8"/>
+  <g fill="none" stroke="#fcfcfc" stroke-width="3.2" stroke-linecap="round">
+    <path d="M41 25 a10 10 0 0 1 0 14"/>
+    <path d="M46.5 20 a17 17 0 0 1 0 24"/>
+  </g>
+</svg>

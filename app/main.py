@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import os
+import re
 import socket
 from pathlib import Path
 from urllib.parse import urlparse
@@ -12,6 +13,10 @@ from aiohttp import web
 
 import lms
 import melody
+
+ARTIST = "mpvd"       # what LMS shows besides the title (same scheme as lms-kontrol)
+ALBUM = "bt2lms"
+ICY_METAINT = 8192
 
 log = logging.getLogger("bt2lms")
 CONFIG = Path(os.environ.get("CONFIG_DIR", "/config")) / "settings.json"
@@ -143,17 +148,55 @@ async def api_players(_):
         return web.json_response({"error": str(e)}, status=502)
 
 
+def m3u(location: str, title: str) -> bytes:
+    """One-entry playlist; LMS reads artist and album only from '#EXTINF:secs,<artist> - <album> - <title>'."""
+    def field(t):
+        return " ".join(re.sub(r"[<>]", " ", t).split())
+    return (f"#EXTM3U\n#EXTINF:-1,<{field(ARTIST)}> - <{field(ALBUM)}> - <{field(title)}>\n{location}\n").encode()
+
+
+def icy_block(title: str, cover: str) -> bytes:
+    text = f"StreamTitle='{title.replace(chr(39), chr(0x2019))}';StreamUrl='{cover}';".encode()[:255 * 16]
+    n = (len(text) + 15) // 16
+    return bytes([n]) + text.ljust(n * 16, b"\0")
+
+
 @routes.post("/api/test")
 async def api_test(request):
     s = S.settings
     if not (s["lms_url"] and s["player_id"]):
         return web.json_response({"error": "no player selected"}, status=400)
-    url = S.stream_url(request).replace("/stream.mp3", "/test.mp3")
     try:
-        await lms.play(s["lms_url"], s["player_id"], url, "bt2lms test")
+        if (await request.json()).get("action") == "stop":
+            await lms.stop_preview(s["lms_url"], s["player_id"])
+        else:
+            url = S.stream_url(request).replace("/stream.mp3", "/test.m3u")
+            await lms.preview(s["lms_url"], s["player_id"], url, "Ode an die Freude (Test)")
     except Exception as e:
         return web.json_response({"error": str(e)}, status=502)
-    return web.json_response({"ok": True, "url": url})
+    return web.json_response({"ok": True, "seconds": melody.SECONDS})
+
+
+@routes.get("/test.m3u")
+async def test_m3u(request):
+    loc = S.stream_url(request).replace("/stream.mp3", "/test.mp3")
+    return web.Response(body=m3u(loc, "Ode an die Freude (Test)"), content_type="audio/x-mpegurl")
+
+
+@routes.get("/stream.m3u")
+async def stream_m3u(request):
+    return web.Response(body=m3u(S.stream_url(request), S.bt["device"] or S.settings["bt_name"]),
+                        content_type="audio/x-mpegurl")
+
+
+@routes.get("/cover.png")
+async def cover(_):
+    return web.FileResponse(STATIC / "cover.png")
+
+
+@routes.get("/favicon.svg")
+async def favicon(_):
+    return web.FileResponse(STATIC / "favicon.svg")
 
 
 @routes.get("/test.mp3")
@@ -163,13 +206,28 @@ async def test_mp3(_):
 
 @routes.get("/stream.mp3")
 async def stream(request):
-    resp = web.StreamResponse(headers={"Content-Type": "audio/mpeg", "Cache-Control": "no-cache"})
+    icy = request.headers.get("Icy-MetaData") == "1"
+    headers = {"Content-Type": "audio/mpeg", "Cache-Control": "no-cache", "icy-name": ALBUM}
+    if icy:
+        headers["icy-metaint"] = str(ICY_METAINT)
+    resp = web.StreamResponse(headers=headers)
     await resp.prepare(request)
     q: asyncio.Queue = asyncio.Queue(maxsize=64)
     S.bc.clients.add(q)
+    pos, block = 0, icy_block(S.bt["device"] or S.settings["bt_name"],
+                              S.auto_url(request).replace("/stream.mp3", "/cover.png"))
     try:
         while True:
-            await resp.write(await q.get())
+            data = await q.get()
+            if icy:                       # insert metadata after every ICY_METAINT bytes of sound
+                out = bytearray()
+                while data:
+                    take = data[:ICY_METAINT - pos]
+                    out += take; pos += len(take); data = data[len(take):]
+                    if pos == ICY_METAINT:
+                        out += block; block = b"\0"; pos = 0
+                data = bytes(out)
+            await resp.write(data)
     except (ConnectionResetError, asyncio.CancelledError):
         pass
     finally:

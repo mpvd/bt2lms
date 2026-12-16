@@ -20,9 +20,10 @@ async def players(addr: str):
     return [{"id": p["playerid"], "name": p["name"]} for p in res.get("players_loop", [])]
 
 
-async def play(addr: str, player: str, url: str, title: str):
-    await rpc(addr, player, ["playlist", "play", url, title])
+async def preview(addr: str, player: str, playlist_url: str, title: str):
+    """Like lms-kontrol: 'playlist preview' keeps the queue; stopping the preview brings it back."""
+    await rpc(addr, player, ["playlist", "preview", f"url:{playlist_url}", f"title:{title}"])
 
 
-async def stop(addr: str, player: str):
-    await rpc(addr, player, ["stop"])
+async def stop_preview(addr: str, player: str):
+    await rpc(addr, player, ["playlist", "preview", "cmd:stop"])

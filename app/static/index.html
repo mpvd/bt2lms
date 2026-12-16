@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <title>bt2lms</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/cover.png">
 <style>
 :root{
   --bg:#0b0e14;--bg2:#121722;--card:#171d2b;--card2:#1d2536;--line:#262f44;
@@ -137,7 +139,7 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
   <input id="fUrl">
   <p class="hint" data-i="urlHint"></p>
   <button class="btn" style="margin-top:18px" id="saveBtn" data-i="save"></button>
-  <button class="btn ghost" style="margin-top:10px" id="testBtn" data-i="test"></button>
+  <button class="btn ghost" style="margin-top:10px" id="testBtn"></button>
   <p class="hint" id="testMsg"></p>
 </section>
 </div>
@@ -148,13 +150,13 @@ const T={
 de:{sub:"Bluetooth-Lautsprecher für Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Ziel-Player",
  devices:"Geräte",settings:"Einstellungen",pair:"120 s koppelbar",pairing:"Koppeln aktiv – noch {n} s",pairHint:"Gerät am Handy unter Bluetooth suchen und auswählen.",
  lmsAddr:"LMS-Adresse",player:"Ziel-Player",btName:"Bluetooth-Name",bitrate:"MP3-Bitrate (kbit/s)",stopOn:"Stopp beim Trennen",stopOnSub:"Player anhalten, wenn das Handy getrennt wird",
- url:"Stream-URL",autoPlay:"Beim Verbinden abspielen",autoPlaySub:"Aus: Player startet erst, wenn Ton ankommt",test:"Testmelodie abspielen",tested:"Läuft auf dem Ziel-Player (Ode an die Freude, gemeinfrei)",saved:"Gespeichert",noPlayer:"Erst einen Ziel-Player wählen und speichern",noAdapter:"Kein Adapter",hConn:"{d} verbunden",hConnS:"Streamt zu {p}",urlHint:"Automatisch ermittelt – nur ändern, wenn der LMS die Adresse nicht erreicht.",save:"Speichern",remove:"Entfernen",
+ url:"Stream-URL",autoPlay:"Beim Verbinden abspielen",autoPlaySub:"Aus: Player startet erst, wenn Ton ankommt",test:"▶ Testmelodie abspielen",testStop:"■ Testmelodie stoppen",tested:"Läuft auf dem Ziel-Player (Ode an die Freude, gemeinfrei)",saved:"Gespeichert",noPlayer:"Erst einen Ziel-Player wählen und speichern",noAdapter:"Kein Adapter",hConn:"{d} verbunden",hConnS:"Streamt zu {p}",urlHint:"Automatisch ermittelt – nur ändern, wenn der LMS die Adresse nicht erreicht.",save:"Speichern",remove:"Entfernen",
  hIdle:"Bereit",hIdleS:"Wartet auf ein Handy",hPair:"Koppelmodus",hPairS:"Sichtbar für neue Geräte",hPlay:"Pixel 8 verbunden",hPlayS:"Streamt zu Wohnzimmer",hErr:"LMS nicht erreichbar",hErrS:"Handy verbunden, Ton kommt nicht an",
  ok:"OK",none:"–",off:"Aus",running:"läuft",connected:"verbunden",paired:"gekoppelt",lastSeen:"zuletzt verbunden"},
 en:{sub:"Bluetooth speaker for Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Target player",
  devices:"Devices",settings:"Settings",pair:"Pairable for 120 s",pairing:"Pairing active – {n} s left",pairHint:"Search for the device in your phone's Bluetooth list and select it.",
  lmsAddr:"LMS address",player:"Target player",btName:"Bluetooth name",bitrate:"MP3 bitrate (kbit/s)",stopOn:"Stop on disconnect",stopOnSub:"Pause the player when the phone disconnects",
- url:"Stream URL",autoPlay:"Play on connect",autoPlaySub:"Off: player starts only once audio arrives",test:"Play test melody",tested:"Playing on the target player (Ode to Joy, public domain)",saved:"Saved",noPlayer:"Choose and save a target player first",noAdapter:"No adapter",hConn:"{d} connected",hConnS:"Streaming to {p}",urlHint:"Detected automatically – change only if the LMS cannot reach it.",save:"Save",remove:"Remove",
+ url:"Stream URL",autoPlay:"Play on connect",autoPlaySub:"Off: player starts only once audio arrives",test:"▶ Play test melody",testStop:"■ Stop test melody",tested:"Playing on the target player (Ode to Joy, public domain)",saved:"Saved",noPlayer:"Choose and save a target player first",noAdapter:"No adapter",hConn:"{d} connected",hConnS:"Streaming to {p}",urlHint:"Detected automatically – change only if the LMS cannot reach it.",save:"Save",remove:"Remove",
  hIdle:"Ready",hIdleS:"Waiting for a phone",hPair:"Pairing mode",hPairS:"Visible to new devices",hPlay:"Pixel 8 connected",hPlayS:"Streaming to Wohnzimmer",hErr:"LMS unreachable",hErrS:"Phone connected, audio not arriving",
  ok:"OK",none:"–",off:"Off",running:"running",connected:"connected",paired:"paired",lastSeen:"last connected"}};
 let lang=(navigator.language||"de").startsWith("en")?"en":"de", st=null, cfg=null, left=0;
@@ -187,7 +189,7 @@ function view(){
 function render(){
   document.documentElement.lang=lang;
   document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
-  $("lang").textContent=lang.toUpperCase(); view();
+  $("lang").textContent=lang.toUpperCase(); view(); testView();
 }
 async function loadCfg(){
   cfg=await api("/api/settings");
@@ -211,9 +213,14 @@ async function save(){
 }
 $("saveBtn").onclick=save;
 $("fLms").onchange=async()=>{cfg.lms_url=$("fLms").value.trim();await post("/api/settings",{lms_url:cfg.lms_url});await loadPlayers()};
+let testing=null;
+function testView(){$("testBtn").textContent=t(testing?"testStop":"test")}
 $("testBtn").onclick=async()=>{
   if(!cfg.player_id||cfg.player_id!==$("fPlayer").value){$("testMsg").textContent=t("noPlayer");return}
-  const r=await post("/api/test"); $("testMsg").textContent=r.ok?t("tested"):(r.error||"error");
+  const stop=!!testing; clearTimeout(testing); testing=null;
+  const r=await post("/api/test",{action:stop?"stop":"play"});
+  if(r.ok&&!stop)testing=setTimeout(()=>{testing=null;testView();$("testMsg").textContent=""},r.seconds*1000);
+  $("testMsg").textContent=r.ok?(stop?"":t("tested")):(r.error||"error"); testView();
 };
 $("pairBtn").onclick=()=>post("/api/pair");
 $("devList").onclick=e=>{const m=e.target.dataset.mac;if(m)fetch("/api/devices/"+encodeURIComponent(m),{method:"DELETE"})};
