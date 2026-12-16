@@ -1,0 +1,213 @@
+"""bt2lms – Bluetooth speaker front end for Lyrion Music Server (HTTP part)."""
+import asyncio
+import base64
+import json
+import logging
+import os
+import socket
+from pathlib import Path
+from urllib.parse import urlparse
+
+from aiohttp import web
+
+import lms
+import melody
+
+log = logging.getLogger("bt2lms")
+CONFIG = Path(os.environ.get("CONFIG_DIR", "/config")) / "settings.json"
+STATIC = Path(__file__).parent / "static"
+PORT = int(os.environ.get("PORT", "8090"))
+DEFAULTS = {
+    "lms_url": os.environ.get("LMS_URL", ""),
+    "player_id": os.environ.get("PLAYER_ID", ""),
+    "bt_name": os.environ.get("BT_NAME", "LMS"),
+    "bitrate": 256,
+    "stop_on_disconnect": True,
+    "auto_play": True,        # start the player on connect; off = start when audio arrives
+    "stream_url": "",         # empty = detect automatically
+}
+
+
+class Broadcaster:
+    """Fans MP3 chunks out to all connected /stream.mp3 clients."""
+    def __init__(self):
+        self.clients: set[asyncio.Queue] = set()
+
+    def push(self, chunk: bytes):
+        for q in list(self.clients):
+            if q.full():
+                try:
+                    q.get_nowait()          # slow client: drop oldest
+                except asyncio.QueueEmpty:
+                    pass
+            q.put_nowait(chunk)
+
+
+class App:
+    def __init__(self):
+        self.settings = dict(DEFAULTS)
+        if CONFIG.exists():
+            self.settings.update(json.loads(CONFIG.read_text()))
+        self.bc = Broadcaster()
+        # Bluetooth side (bt.py, later) fills this; None values = nothing connected.
+        self.bt = {"adapter": None, "device": None, "codec": None, "pairing_until": 0, "paired": []}
+        self.streaming = False
+        self.test_mp3 = b""
+        self.events: set[asyncio.Queue] = set()
+
+    def save(self):
+        CONFIG.parent.mkdir(parents=True, exist_ok=True)
+        CONFIG.write_text(json.dumps(self.settings, indent=2))
+
+    def auto_url(self, request=None) -> str:
+        host = "localhost"
+        try:
+            target = urlparse(lms.base(self.settings["lms_url"])).hostname or "192.0.2.1"
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((target, 9))
+                host = s.getsockname()[0]
+        except OSError:
+            if request is not None:
+                host = request.host.split(":")[0]
+        return f"http://{host}:{PORT}/stream.mp3"
+
+    def stream_url(self, request=None) -> str:
+        return self.settings["stream_url"] or self.auto_url(request)
+
+    async def status(self) -> dict:
+        lms_ok, name = False, ""
+        if self.settings["lms_url"]:
+            try:
+                pl = await lms.players(self.settings["lms_url"])
+                lms_ok = True
+                name = next((p["name"] for p in pl if p["id"] == self.settings["player_id"]), "")
+            except Exception:
+                pass
+        return {"adapter": self.bt["adapter"], "device": self.bt["device"], "codec": self.bt["codec"],
+                "pairing_until": self.bt["pairing_until"], "paired": self.bt["paired"],
+                "streaming": self.streaming, "lms_ok": lms_ok,
+                "player": {"id": self.settings["player_id"], "name": name}}
+
+    def notify(self):
+        for q in self.events:
+            q.put_nowait(1)
+
+
+S = App()
+
+
+@web.middleware
+async def auth(request, handler):
+    cred = os.environ.get("BASIC_AUTH")
+    if cred:
+        want = "Basic " + base64.b64encode(cred.encode()).decode()
+        if request.headers.get("Authorization") != want:
+            return web.Response(status=401, headers={"WWW-Authenticate": 'Basic realm="bt2lms"'})
+    return await handler(request)
+
+
+routes = web.RouteTableDef()
+
+
+@routes.get("/")
+async def index(_):
+    return web.FileResponse(STATIC / "index.html")
+
+
+@routes.get("/api/status")
+async def api_status(_):
+    return web.json_response(await S.status())
+
+
+@routes.get("/api/settings")
+async def api_settings(request):
+    return web.json_response({**S.settings, "stream_url_auto": S.auto_url(request)})
+
+
+@routes.post("/api/settings")
+async def api_settings_set(request):
+    data = await request.json()
+    for k, d in DEFAULTS.items():
+        if k in data:
+            S.settings[k] = bool(data[k]) if isinstance(d, bool) else type(d)(data[k])
+    S.save()
+    S.notify()
+    return web.json_response({"ok": True})
+
+
+@routes.get("/api/players")
+async def api_players(_):
+    try:
+        return web.json_response(await lms.players(S.settings["lms_url"]))
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=502)
+
+
+@routes.post("/api/test")
+async def api_test(request):
+    s = S.settings
+    if not (s["lms_url"] and s["player_id"]):
+        return web.json_response({"error": "no player selected"}, status=400)
+    url = S.stream_url(request).replace("/stream.mp3", "/test.mp3")
+    try:
+        await lms.play(s["lms_url"], s["player_id"], url, "bt2lms test")
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=502)
+    return web.json_response({"ok": True, "url": url})
+
+
+@routes.get("/test.mp3")
+async def test_mp3(_):
+    return web.Response(body=S.test_mp3, content_type="audio/mpeg")
+
+
+@routes.get("/stream.mp3")
+async def stream(request):
+    resp = web.StreamResponse(headers={"Content-Type": "audio/mpeg", "Cache-Control": "no-cache"})
+    await resp.prepare(request)
+    q: asyncio.Queue = asyncio.Queue(maxsize=64)
+    S.bc.clients.add(q)
+    try:
+        while True:
+            await resp.write(await q.get())
+    except (ConnectionResetError, asyncio.CancelledError):
+        pass
+    finally:
+        S.bc.clients.discard(q)
+    return resp
+
+
+@routes.get("/api/events")
+async def events(request):
+    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
+    await resp.prepare(request)
+    q: asyncio.Queue = asyncio.Queue()
+    S.events.add(q)
+    try:
+        while True:
+            await resp.write(b"data: " + json.dumps(await S.status()).encode() + b"\n\n")
+            try:
+                await asyncio.wait_for(q.get(), 5)   # also refresh every 5 s (LMS reachability)
+            except asyncio.TimeoutError:
+                pass
+    except (ConnectionResetError, asyncio.CancelledError):
+        pass
+    finally:
+        S.events.discard(q)
+    return resp
+
+
+async def on_start(_):
+    S.test_mp3 = await asyncio.get_running_loop().run_in_executor(None, melody.make_mp3)
+
+
+def main():
+    logging.basicConfig(level=logging.INFO)
+    app = web.Application(middlewares=[auth])
+    app.add_routes(routes)
+    app.on_startup.append(on_start)
+    web.run_app(app, port=PORT, print=None)
+
+
+if __name__ == "__main__":
+    main()

@@ -84,16 +84,13 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
 .x{border:1px solid var(--line);background:transparent;color:var(--bad);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;font-size:.85rem}
 .badge{font-size:.7rem;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);font-weight:700}
 .hint{color:var(--mut);font-size:.82rem;margin-top:8px}
-.demo{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:6px;background:var(--card);border:1px dashed var(--acc);border-radius:99px;padding:6px 8px;box-shadow:var(--shadow);font-size:.75rem;align-items:center;color:var(--mut)}
-.demo button{border:0;border-radius:99px;padding:7px 12px;background:var(--card2);color:var(--tx);cursor:pointer;font:inherit;font-size:.78rem}
-.demo button.on{background:var(--acc);color:#fff}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.hero{gap:14px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <div class="logo"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+  <div class="logo"><svg viewBox="0 0 24 24"><path d="M4 9v6h3l5 4V5L7 9H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></div>
   <h1>bt2lms<small data-i="sub"></small></h1>
   <div class="sp"></div>
   <button class="chip" id="lang">DE</button>
@@ -102,7 +99,7 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
 
 <section class="card">
   <div class="hero">
-    <div class="orb" id="orb"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+    <div class="orb" id="orb"><svg viewBox="0 0 24 24"><path d="M4 9v6h3l5 4V5L7 9H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></div>
     <div><h3 id="hTitle"></h3><p id="hSub"></p></div>
   </div>
   <div class="grid">
@@ -125,72 +122,107 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
 <section class="card">
   <h2 data-i="settings"></h2>
   <label data-i="lmsAddr"></label>
-  <input value="lms.example:9000">
+  <input id="fLms" placeholder="host:9000">
   <label data-i="player"></label>
-  <select><option>Wohnzimmer</option><option>Küche</option><option>Büro</option></select>
+  <select id="fPlayer"></select>
   <label data-i="btName"></label>
-  <input value="LMS Wohnzimmer">
+  <input id="fName">
   <label data-i="bitrate"></label>
-  <div class="seg" id="seg"><button>192</button><button class="on">256</button><button>320</button></div>
+  <div class="seg" id="seg"><button>192</button><button>256</button><button>320</button></div>
+  <div class="row"><div><b data-i="autoPlay"></b><small data-i="autoPlaySub"></small></div>
+    <label class="sw"><input type="checkbox" id="fAuto"><i></i></label></div>
   <div class="row"><div><b data-i="stopOn"></b><small data-i="stopOnSub"></small></div>
-    <label class="sw"><input type="checkbox" checked><i></i></label></div>
+    <label class="sw"><input type="checkbox" id="fStop"><i></i></label></div>
   <label data-i="url"></label>
-  <input value="http://192.0.2.12:8090/stream.mp3">
+  <input id="fUrl">
   <p class="hint" data-i="urlHint"></p>
-  <button class="btn" style="margin-top:18px" data-i="save"></button>
+  <button class="btn" style="margin-top:18px" id="saveBtn" data-i="save"></button>
+  <button class="btn ghost" style="margin-top:10px" id="testBtn" data-i="test"></button>
+  <p class="hint" id="testMsg"></p>
 </section>
 </div>
 
-<div class="demo"><span>Demo:</span>
-  <button data-s="idle">Idle</button><button data-s="pair">Pairing</button>
-  <button data-s="play" class="on">Streaming</button><button data-s="err">Fehler</button></div>
 
 <script>
 const T={
 de:{sub:"Bluetooth-Lautsprecher für Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Ziel-Player",
  devices:"Geräte",settings:"Einstellungen",pair:"120 s koppelbar",pairing:"Koppeln aktiv – noch {n} s",pairHint:"Gerät am Handy unter Bluetooth suchen und auswählen.",
  lmsAddr:"LMS-Adresse",player:"Ziel-Player",btName:"Bluetooth-Name",bitrate:"MP3-Bitrate (kbit/s)",stopOn:"Stopp beim Trennen",stopOnSub:"Player anhalten, wenn das Handy getrennt wird",
- url:"Stream-URL",urlHint:"Automatisch ermittelt – nur ändern, wenn der LMS die Adresse nicht erreicht.",save:"Speichern",remove:"Entfernen",
+ url:"Stream-URL",autoPlay:"Beim Verbinden abspielen",autoPlaySub:"Aus: Player startet erst, wenn Ton ankommt",test:"Testmelodie abspielen",tested:"Läuft auf dem Ziel-Player (Ode an die Freude, gemeinfrei)",saved:"Gespeichert",noPlayer:"Erst einen Ziel-Player wählen und speichern",noAdapter:"Kein Adapter",hConn:"{d} verbunden",hConnS:"Streamt zu {p}",urlHint:"Automatisch ermittelt – nur ändern, wenn der LMS die Adresse nicht erreicht.",save:"Speichern",remove:"Entfernen",
  hIdle:"Bereit",hIdleS:"Wartet auf ein Handy",hPair:"Koppelmodus",hPairS:"Sichtbar für neue Geräte",hPlay:"Pixel 8 verbunden",hPlayS:"Streamt zu Wohnzimmer",hErr:"LMS nicht erreichbar",hErrS:"Handy verbunden, Ton kommt nicht an",
  ok:"OK",none:"–",off:"Aus",running:"läuft",connected:"verbunden",paired:"gekoppelt",lastSeen:"zuletzt verbunden"},
 en:{sub:"Bluetooth speaker for Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Target player",
  devices:"Devices",settings:"Settings",pair:"Pairable for 120 s",pairing:"Pairing active – {n} s left",pairHint:"Search for the device in your phone's Bluetooth list and select it.",
  lmsAddr:"LMS address",player:"Target player",btName:"Bluetooth name",bitrate:"MP3 bitrate (kbit/s)",stopOn:"Stop on disconnect",stopOnSub:"Pause the player when the phone disconnects",
- url:"Stream URL",urlHint:"Detected automatically – change only if the LMS cannot reach it.",save:"Save",remove:"Remove",
+ url:"Stream URL",autoPlay:"Play on connect",autoPlaySub:"Off: player starts only once audio arrives",test:"Play test melody",tested:"Playing on the target player (Ode to Joy, public domain)",saved:"Saved",noPlayer:"Choose and save a target player first",noAdapter:"No adapter",hConn:"{d} connected",hConnS:"Streaming to {p}",urlHint:"Detected automatically – change only if the LMS cannot reach it.",save:"Save",remove:"Remove",
  hIdle:"Ready",hIdleS:"Waiting for a phone",hPair:"Pairing mode",hPairS:"Visible to new devices",hPlay:"Pixel 8 connected",hPlayS:"Streaming to Wohnzimmer",hErr:"LMS unreachable",hErrS:"Phone connected, audio not arriving",
  ok:"OK",none:"–",off:"Off",running:"running",connected:"connected",paired:"paired",lastSeen:"last connected"}};
-let lang=(navigator.language||"de").startsWith("en")?"en":"de", st="play", left=84;
+let lang=(navigator.language||"de").startsWith("en")?"en":"de", st=null, cfg=null, left=0;
 const $=id=>document.getElementById(id), t=k=>T[lang][k];
 const dotv=(c,x)=>`<span class="dot ${c}"></span>${x}`;
 const eq='<span class="eq"><i></i><i></i><i></i><i></i></span>';
 const phone='<svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>';
+const esc=x=>String(x??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=(u,o)=>fetch(u,o).then(r=>r.json());
+const post=(u,b)=>api(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
+function view(){
+  if(!st)return;
+  const conn=!!st.device, pair=st.pairing_until*1000>Date.now(), name=st.player.name||st.player.id||t("none");
+  const mode=!st.adapter?"err0":conn?(st.lms_ok?"on":"err"):pair?"pair":"idle";
+  $("orb").className="orb "+({idle:"",pair:"pair",on:"on",err:"err",err0:"err"}[mode]);
+  $("hTitle").textContent=mode==="on"?t("hConn").replace("{d}",st.device):mode==="err"?t("hErr"):mode==="err0"?t("noAdapter"):t(pair?"hPair":"hIdle");
+  $("hSub").textContent=mode==="on"?t("hConnS").replace("{p}",name):mode==="err"?t("hErrS"):pair?t("hPairS"):t("hIdleS");
+  $("kAdapter").innerHTML=st.adapter?dotv("ok",esc(st.adapter)):dotv("bad",t("noAdapter"));
+  $("kCodec").innerHTML=st.codec?dotv("ok",esc(st.codec)):dotv("",t("none"));
+  $("kStream").innerHTML=st.streaming?dotv("ok",t("running")+eq):dotv("",t("off"));
+  $("kLms").innerHTML=st.lms_ok?dotv("ok",esc(cfg?cfg.lms_url:"")):dotv(cfg&&cfg.lms_url?"bad":"",esc(cfg&&cfg.lms_url||t("none")));
+  $("kTarget").innerHTML=dotv(st.player.id?(st.lms_ok?"ok":"warn"):"",esc(name));
+  left=Math.max(0,Math.round(st.pairing_until-Date.now()/1000));
+  $("pairBtn").textContent=pair?t("pairing").replace("{n}",left):t("pair");
+  $("pairBtn").className="btn"+(pair?" ghost":"");
+  $("bar").hidden=!pair; $("barI").style.width=(left/120*100)+"%";
+  $("devList").innerHTML=st.paired.map(d=>
+   `<div class="dev"><div class="ic">${phone}</div><div><b>${esc(d.name)}</b><small>${d.connected?"":t("paired")}</small></div>${d.connected?`<span class="badge">${t("connected")}</span>`:""}<button class="x" data-mac="${esc(d.mac)}">${t("remove")}</button></div>`).join("");
+}
 function render(){
   document.documentElement.lang=lang;
   document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
-  $("lang").textContent=lang.toUpperCase();
-  const conn=st==="play"||st==="err";
-  $("orb").className="orb "+({idle:"",pair:"pair",play:"on",err:"err"}[st]);
-  $("hTitle").textContent=t({idle:"hIdle",pair:"hPair",play:"hPlay",err:"hErr"}[st]);
-  $("hSub").textContent=t({idle:"hIdleS",pair:"hPairS",play:"hPlayS",err:"hErrS"}[st]);
-  $("kAdapter").innerHTML=dotv("ok","hci0 · UB500");
-  $("kCodec").innerHTML=conn?dotv("ok","AAC · 44,1 kHz"):dotv("",t("none"));
-  $("kStream").innerHTML=st==="play"?dotv("ok",t("running")+eq):dotv("",t("off"));
-  $("kLms").innerHTML=st==="err"?dotv("bad","192.0.2.10:9000"):dotv("ok","192.0.2.10:9000");
-  $("kTarget").innerHTML=dotv(st==="err"?"warn":"ok","Wohnzimmer");
-  const p=st==="pair";
-  $("pairBtn").textContent=p?t("pairing").replace("{n}",left):t("pair");
-  $("pairBtn").className="btn"+(p?" ghost":"");
-  $("bar").hidden=!p; $("barI").style.width=(left/120*100)+"%";
-  $("devList").innerHTML=[["Pixel 8",conn],["Galaxy Tab S9",false]].map(([n,c])=>
-   `<div class="dev"><div class="ic">${phone}</div><div><b>${n}</b><small>${c?"":t("paired")}</small></div>${c?`<span class="badge">${t("connected")}</span>`:""}<button class="x">${t("remove")}</button></div>`).join("");
+  $("lang").textContent=lang.toUpperCase(); view();
 }
-document.querySelectorAll(".demo button").forEach(b=>b.onclick=()=>{
-  st=b.dataset.s;left=84;document.querySelectorAll(".demo button").forEach(x=>x.classList.toggle("on",x===b));render()});
+async function loadCfg(){
+  cfg=await api("/api/settings");
+  $("fLms").value=cfg.lms_url; $("fName").value=cfg.bt_name; $("fUrl").value=cfg.stream_url; $("fUrl").placeholder=cfg.stream_url_auto;
+  $("fAuto").checked=cfg.auto_play; $("fStop").checked=cfg.stop_on_disconnect;
+  document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",+b.textContent===cfg.bitrate));
+  await loadPlayers();
+}
+async function loadPlayers(){
+  const sel=$("fPlayer"); let list=[];
+  try{list=await api("/api/players"); if(!Array.isArray(list))list=[]}catch(e){}
+  if(cfg.player_id&&!list.some(p=>p.id===cfg.player_id))list.unshift({id:cfg.player_id,name:cfg.player_id});
+  sel.innerHTML='<option value="">–</option>'+list.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  sel.value=cfg.player_id;
+}
+async function save(){
+  const b=+(document.querySelector("#seg .on")||{textContent:256}).textContent;
+  await post("/api/settings",{lms_url:$("fLms").value.trim(),player_id:$("fPlayer").value,bt_name:$("fName").value.trim()||"LMS",
+    bitrate:b,auto_play:$("fAuto").checked,stop_on_disconnect:$("fStop").checked,stream_url:$("fUrl").value.trim()});
+  await loadCfg(); $("testMsg").textContent=t("saved");
+}
+$("saveBtn").onclick=save;
+$("fLms").onchange=async()=>{cfg.lms_url=$("fLms").value.trim();await post("/api/settings",{lms_url:cfg.lms_url});await loadPlayers()};
+$("testBtn").onclick=async()=>{
+  if(!cfg.player_id||cfg.player_id!==$("fPlayer").value){$("testMsg").textContent=t("noPlayer");return}
+  const r=await post("/api/test"); $("testMsg").textContent=r.ok?t("tested"):(r.error||"error");
+};
+$("pairBtn").onclick=()=>post("/api/pair");
+$("devList").onclick=e=>{const m=e.target.dataset.mac;if(m)fetch("/api/devices/"+encodeURIComponent(m),{method:"DELETE"})};
 $("lang").onclick=()=>{lang=lang==="de"?"en":"de";render()};
 $("theme").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light"};
-document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b))});
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b)));
 document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
-setInterval(()=>{if(st==="pair"){left=left>0?left-1:119;render()}},1000);
+loadCfg().then(()=>{const es=new EventSource("/api/events");es.onmessage=e=>{st=JSON.parse(e.data);view()}});
+setInterval(()=>{if(st&&st.pairing_until*1000>Date.now())view()},1000);
 render();
 </script>
 </body>

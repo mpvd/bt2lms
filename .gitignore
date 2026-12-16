@@ -1,0 +1,5 @@
+config/
+bluetooth/
+compose.yml
+.env
+__pycache__/
