@@ -30,8 +30,9 @@ DEFAULTS = {
     "player_id": os.environ.get("PLAYER_ID", ""),
     "bt_name": os.environ.get("BT_NAME", "LMS"),
     "bitrate": 256,
-    "short_limit_min": 5,     # connected shorter than this: player returns to its old state (0 = always)
-    "disconnect_delay_s": 5,  # wait this long after the phone left, then give the player back/off (0 = never)
+    "restore_enabled": True,  # give the player back after the phone left (off: it just stops after 10 s)
+    "restore_limit_s": 300,    # connected shorter: old state; longer: player off (0 = always old state)
+    "disconnect_delay_s": 5,   # wait this long after the phone left (at least 1)
     "auto_play": True,        # start the player on connect; off = start when audio arrives
     "stream_url": "",         # empty = detect automatically
 }
@@ -141,6 +142,8 @@ async def api_settings_set(request):
     for k, d in DEFAULTS.items():
         if k in data:
             S.settings[k] = bool(data[k]) if isinstance(d, bool) else type(d)(data[k])
+    S.settings["disconnect_delay_s"] = max(1, S.settings["disconnect_delay_s"])
+    S.settings["restore_limit_s"] = max(0, S.settings["restore_limit_s"])
     S.save()
     S.notify()
     return web.json_response({"ok": True})

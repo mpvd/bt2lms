@@ -11,6 +11,7 @@ import time
 import lms
 
 log = logging.getLogger("bt2lms.player")
+STOP_DELAY = 10    # seconds until the player stops after the phone left, when restoring is switched off
 
 
 class Borrowed:
@@ -21,10 +22,10 @@ class Borrowed:
         self.session_start = None         # Bluetooth: when the phone connected
 
     # --- low level ------------------------------------------------------------------------------------------------
-    async def begin(self, playlist_url: str, title: str):
+    async def begin(self, playlist_url: str, title: str, remember: bool = True):
         self.cancel()
         s = self.settings
-        if self.snapshot is None:
+        if remember and self.snapshot is None:
             st = await lms.status(s["lms_url"], s["player_id"])
             self.snapshot = {"lms": s["lms_url"], "player": s["player_id"], "mode": st["mode"], "power": st["power"]}
         await lms.preview(s["lms_url"], s["player_id"], playlist_url, title)
@@ -43,6 +44,24 @@ class Borrowed:
         self.cancel()
         if self.snapshot:
             self.task = asyncio.create_task(self._release(delay, fragment, off))
+
+    def stop_in(self, delay: float, fragment: str):
+        """Restore switched off: after `delay` just stop the player (if it still plays our stream)."""
+        self.cancel()
+        self.task = asyncio.create_task(self._stop(delay, fragment))
+
+    async def _stop(self, delay, fragment):
+        try:
+            await asyncio.sleep(delay)
+            self.task = None
+            s = self.settings
+            st = await lms.status(s["lms_url"], s["player_id"])
+            if fragment in st["url"] and st["mode"] == "play":
+                await lms.command(s["lms_url"], s["player_id"], ["stop"])
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            log.warning("stopping the player failed: %s", e)
 
     async def _release(self, delay, fragment, off):
         try:
@@ -77,17 +96,16 @@ class Borrowed:
         if not (pending and self.session_start):      # quick reconnect keeps the old session's start
             self.session_start = time.monotonic()
         if self.settings["auto_play"]:
-            await self.begin(playlist_url, title)
+            await self.begin(playlist_url, title, remember=self.settings["restore_enabled"])
 
-    def bt_disconnected(self, delay_override: float | None = None):
-        """After `disconnect_delay_s` (0 = never): connected shorter than `short_limit_min` (0 = always) → the
-        player gets its old state back; longer → it is switched off."""
+    def bt_disconnected(self):
+        """Restore on: after `disconnect_delay_s`, connected shorter than `restore_limit_s` (0 = always) → the
+        player gets its old state back, longer → it is switched off. Restore off: it is stopped after STOP_DELAY."""
         s = self.settings
-        delay = s["disconnect_delay_s"]
-        if delay == 0 and delay_override is None:
-            return                                    # 0 = infinite: leave everything as it is
-        minutes = (time.monotonic() - (self.session_start or time.monotonic())) / 60
-        limit = s["short_limit_min"]
-        short = limit == 0 or minutes < limit
+        seconds = time.monotonic() - (self.session_start or time.monotonic())
         self.session_start = None
-        self.release_in(delay if delay_override is None else delay_override, "/stream.mp3", off=not short)
+        if not s["restore_enabled"]:
+            self.stop_in(STOP_DELAY, "/stream.mp3")
+            return
+        limit = s["restore_limit_s"]
+        self.release_in(max(1, s["disconnect_delay_s"]), "/stream.mp3", off=not (limit == 0 or seconds < limit))

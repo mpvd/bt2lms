@@ -20,6 +20,8 @@ class Fake:
                 self.url, self.mode, self.power = "http://x/stream.mp3", "play", True
         elif cmd[0] == "power":
             self.power = cmd[1] == "1"
+        elif cmd[0] == "stop":
+            self.mode = "stop"
         elif cmd[0] == "play":
             self.mode = "play"
         return {}
@@ -33,11 +35,11 @@ class T(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.f = Fake()
         lms.rpc = self.f.rpc
-        self.s = {"lms_url": "x", "player_id": "p", "auto_play": True, "short_limit_min": 5, "disconnect_delay_s": 0.05}
+        self.s = {"lms_url": "x", "player_id": "p", "auto_play": True, "restore_enabled": True, "restore_limit_s": 300, "disconnect_delay_s": 0.05}
         self.b = Borrowed(self.s)
 
     async def wait(self):
-        await asyncio.sleep(1.4)
+        await asyncio.sleep(2.6)
 
     async def test_playing_before_resumes(self):
         await self.b.bt_connected("u", "t"); self.b.bt_disconnected(); await self.wait()
@@ -49,20 +51,21 @@ class T(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.f.power)
 
     async def test_long_session_switches_off(self):
-        await self.b.bt_connected("u", "t"); self.b.session_start -= 6 * 60
+        await self.b.bt_connected("u", "t"); self.b.session_start -= 301
         self.b.bt_disconnected(); await self.wait()
         self.assertFalse(self.f.power)
 
     async def test_limit_zero_is_always_short(self):
-        self.s["short_limit_min"] = 0
+        self.s["restore_limit_s"] = 0
         await self.b.bt_connected("u", "t"); self.b.session_start -= 600
         self.b.bt_disconnected(); await self.wait()
         self.assertEqual((self.f.mode, self.f.power), ("play", True))
 
-    async def test_delay_zero_never_touches(self):
-        self.s["disconnect_delay_s"] = 0
+    async def test_restore_off_stops(self):
+        import player; player.STOP_DELAY = 0.05
+        self.s["restore_enabled"] = False
         await self.b.bt_connected("u", "t"); self.b.bt_disconnected(); await self.wait()
-        self.assertIn("stream.mp3", self.f.url)
+        self.assertEqual(self.f.mode, "stop"); self.assertIsNone(self.b.snapshot)
 
     async def test_reconnect_cancels(self):
         await self.b.bt_connected("u", "t"); self.b.bt_disconnected()
