@@ -18,6 +18,7 @@ import melody
 ARTIST = "mpvd"       # what LMS shows besides the title (same scheme as lms-kontrol)
 ALBUM = "bt2lms"
 ICY_METAINT = 8192
+IDLE_RELEASE = 20   # seconds a paused/stopped test melody may wait before the queue is given back
 
 log = logging.getLogger("bt2lms")
 CONFIG = Path(os.environ.get("CONFIG_DIR", "/config")) / "settings.json"
@@ -198,6 +199,17 @@ async def watch_test():
             continue
         is_test = st["power"] and "/test.mp3" in st["url"]
         playing = is_test and st["mode"] == "play"
+        if is_test and not playing:           # preview left standing after pause/stop at the player
+            idle = S.__dict__.setdefault("idle_since", now)
+            if now - idle > IDLE_RELEASE and not t:
+                S.idle_since = None
+                try:
+                    await lms.stop_preview(s["lms_url"], s["player_id"])
+                except Exception:
+                    pass
+                continue
+        else:
+            S.idle_since = None
         if playing:
             if not t:
                 S.testing = {"start": now}
