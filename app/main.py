@@ -199,35 +199,54 @@ async def favicon(_):
     return web.FileResponse(STATIC / "favicon.svg")
 
 
+class Icy:
+    """Inserts Shoutcast metadata (title + cover address) after every ICY_METAINT bytes of sound."""
+    def __init__(self, title: str, cover: str):
+        self.pos, self.block = 0, icy_block(title, cover)
+
+    def feed(self, data: bytes) -> bytes:
+        out = bytearray()
+        while data:
+            take = data[:ICY_METAINT - self.pos]
+            out += take; self.pos += len(take); data = data[len(take):]
+            if self.pos == ICY_METAINT:
+                out += self.block; self.block = b"\0"; self.pos = 0
+        return bytes(out)
+
+
+def start_icy(request, title: str):
+    if request.headers.get("Icy-MetaData") != "1":
+        return None, {}
+    cover = S.auto_url(request).replace("/stream.mp3", "/cover.png")
+    return Icy(title, cover), {"icy-metaint": str(ICY_METAINT)}
+
+
 @routes.get("/test.mp3")
-async def test_mp3(_):
-    return web.Response(body=S.test_mp3, content_type="audio/mpeg")
+async def test_mp3(request):
+    icy, extra = start_icy(request, "Ode an die Freude (Test)")
+    resp = web.StreamResponse(headers={"Content-Type": "audio/mpeg", "icy-name": ALBUM, **extra})
+    await resp.prepare(request)
+    try:
+        for i in range(0, len(S.test_mp3), 4096):
+            chunk = S.test_mp3[i:i + 4096]
+            await resp.write(icy.feed(chunk) if icy else chunk)
+    except ConnectionResetError:
+        pass
+    return resp
 
 
 @routes.get("/stream.mp3")
 async def stream(request):
-    icy = request.headers.get("Icy-MetaData") == "1"
-    headers = {"Content-Type": "audio/mpeg", "Cache-Control": "no-cache", "icy-name": ALBUM}
-    if icy:
-        headers["icy-metaint"] = str(ICY_METAINT)
-    resp = web.StreamResponse(headers=headers)
+    icy, extra = start_icy(request, S.bt["device"] or S.settings["bt_name"])
+    resp = web.StreamResponse(headers={"Content-Type": "audio/mpeg", "Cache-Control": "no-cache",
+                                       "icy-name": ALBUM, **extra})
     await resp.prepare(request)
     q: asyncio.Queue = asyncio.Queue(maxsize=64)
     S.bc.clients.add(q)
-    pos, block = 0, icy_block(S.bt["device"] or S.settings["bt_name"],
-                              S.auto_url(request).replace("/stream.mp3", "/cover.png"))
     try:
         while True:
             data = await q.get()
-            if icy:                       # insert metadata after every ICY_METAINT bytes of sound
-                out = bytearray()
-                while data:
-                    take = data[:ICY_METAINT - pos]
-                    out += take; pos += len(take); data = data[len(take):]
-                    if pos == ICY_METAINT:
-                        out += block; block = b"\0"; pos = 0
-                data = bytes(out)
-            await resp.write(data)
+            await resp.write(icy.feed(data) if icy else data)
     except (ConnectionResetError, asyncio.CancelledError):
         pass
     finally:
