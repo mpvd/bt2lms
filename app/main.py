@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import socket
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -57,6 +58,7 @@ class App:
         # Bluetooth side (bt.py, later) fills this; None values = nothing connected.
         self.bt = {"adapter": None, "device": None, "codec": None, "pairing_until": 0, "paired": []}
         self.streaming = False
+        self.testing = None      # {"until": monotonic end, "seen": bool} while the test melody runs
         self.test_mp3 = b""
         self.events: set[asyncio.Queue] = set()
 
@@ -90,7 +92,7 @@ class App:
                 pass
         return {"adapter": self.bt["adapter"], "device": self.bt["device"], "codec": self.bt["codec"],
                 "pairing_until": self.bt["pairing_until"], "paired": self.bt["paired"],
-                "streaming": self.streaming, "lms_ok": lms_ok,
+                "streaming": self.streaming, "testing": self.testing is not None, "lms_ok": lms_ok,
                 "player": {"id": self.settings["player_id"], "name": name}}
 
     def notify(self):
@@ -168,13 +170,44 @@ async def api_test(request):
         return web.json_response({"error": "no player selected"}, status=400)
     try:
         if (await request.json()).get("action") == "stop":
+            S.testing = None
             await lms.stop_preview(s["lms_url"], s["player_id"])
         else:
             url = S.stream_url(request).replace("/stream.mp3", "/test.m3u")
             await lms.preview(s["lms_url"], s["player_id"], url, "Ode an die Freude (Test)")
+            S.testing = {"until": time.monotonic() + melody.SECONDS + 4, "start": time.monotonic(), "seen": False}
     except Exception as e:
         return web.json_response({"error": str(e)}, status=502)
-    return web.json_response({"ok": True, "seconds": melody.SECONDS})
+    S.notify()
+    return web.json_response({"ok": True})
+
+
+async def watch_test():
+    """Notices when the test melody is over or someone pressed pause/stop (or chose something else) at the player.
+    Then the queue is given back ("preview cmd:stop"), as lms-kontrol does."""
+    while True:
+        await asyncio.sleep(1)
+        t = S.testing
+        if not t:
+            continue
+        s = S.settings
+        done = time.monotonic() > t["until"]
+        try:
+            st = await lms.status(s["lms_url"], s["player_id"])
+            playing = st["mode"] == "play" and st["power"] and "/test.mp3" in st["url"]
+            if playing:
+                t["seen"] = True
+            elif t["seen"] or time.monotonic() - t["start"] > 6:
+                done = True
+        except Exception:
+            done = done or time.monotonic() - t["start"] > 6
+        if done and S.testing is t:
+            S.testing = None
+            try:
+                await lms.stop_preview(s["lms_url"], s["player_id"])
+            except Exception:
+                pass
+            S.notify()
 
 
 @routes.get("/test.m3u")
@@ -274,7 +307,8 @@ async def events(request):
     return resp
 
 
-async def on_start(_):
+async def on_start(app):
+    app["watch"] = asyncio.create_task(watch_test())
     S.test_mp3 = await asyncio.get_running_loop().run_in_executor(None, melody.make_mp3)
 
 

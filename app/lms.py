@@ -27,3 +27,10 @@ async def preview(addr: str, player: str, playlist_url: str, title: str):
 
 async def stop_preview(addr: str, player: str):
     await rpc(addr, player, ["playlist", "preview", "cmd:stop"])
+
+
+async def status(addr: str, player: str) -> dict:
+    """mode (play/pause/stop), power and the URL of the current entry."""
+    res = await rpc(addr, player, ["status", "-", 1, "tags:u"])
+    loop = res.get("playlist_loop") or [{}]
+    return {"mode": res.get("mode", ""), "power": bool(int(res.get("power", 1))), "url": loop[0].get("url", "")}

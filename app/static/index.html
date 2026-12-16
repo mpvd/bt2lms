@@ -211,14 +211,14 @@ async function save(){
 }
 $("saveBtn").onclick=save;
 $("fLms").onchange=async()=>{cfg.lms_url=$("fLms").value.trim();await post("/api/settings",{lms_url:cfg.lms_url});await loadPlayers()};
-let testing=null;
-function testView(){$("testBtn").textContent=t(testing?"testStop":"test")}
+function testView(){$("testBtn").textContent=t(st&&st.testing?"testStop":"test");
+  if(st&&!st.testing&&$("testMsg").dataset.run){$("testMsg").textContent="";delete $("testMsg").dataset.run}}
 $("testBtn").onclick=async()=>{
   if(!cfg.player_id||cfg.player_id!==$("fPlayer").value){$("testMsg").textContent=t("noPlayer");return}
-  const stop=!!testing; clearTimeout(testing); testing=null;
+  const stop=!!(st&&st.testing);
   const r=await post("/api/test",{action:stop?"stop":"play"});
-  if(r.ok&&!stop)testing=setTimeout(()=>{testing=null;testView();$("testMsg").textContent=""},r.seconds*1000);
-  $("testMsg").textContent=r.ok?(stop?"":t("tested")):(r.error||"error"); testView();
+  if(r.ok&&!stop){$("testMsg").textContent=t("tested");$("testMsg").dataset.run=1}
+  else $("testMsg").textContent=r.ok?"":(r.error||"error");
 };
 $("pairBtn").onclick=()=>post("/api/pair");
 $("devList").onclick=e=>{const m=e.target.dataset.mac;if(m)fetch("/api/devices/"+encodeURIComponent(m),{method:"DELETE"})};
@@ -226,7 +226,7 @@ $("lang").onclick=()=>{lang=lang==="de"?"en":"de";render()};
 $("theme").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light"};
 document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b)));
 document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
-loadCfg().then(()=>{const es=new EventSource("/api/events");es.onmessage=e=>{st=JSON.parse(e.data);view()}});
+loadCfg().then(()=>{const es=new EventSource("/api/events");es.onmessage=e=>{st=JSON.parse(e.data);view();testView()}});
 setInterval(()=>{if(st&&st.pairing_until*1000>Date.now())view()},1000);
 render();
 </script>
