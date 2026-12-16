@@ -3,3 +3,4 @@ bluetooth/
 compose.yml
 .env
 __pycache__/
+HANDOFF-*.md
