@@ -104,6 +104,11 @@ class Borrowed:
         if self.settings["auto_play"]:
             await self.begin(playlist_url, title, remember=self.settings["restore_enabled"])
 
+    async def bt_audio(self, playlist_url: str, title: str):
+        """First sound of a session: with 'play on connect' off, the player starts only now."""
+        if not self.settings["auto_play"]:
+            await self.begin(playlist_url, title, remember=self.settings["restore_enabled"])
+
     def bt_disconnected(self):
         """Restore on: after `disconnect_delay_s`, connected shorter than `restore_limit_s` (0 = always) → the
         player gets its old state back, longer → it is switched off. Restore off: it is stopped after STOP_DELAY."""

@@ -1,8 +1,9 @@
 """Renders app/static/favicon.svg's shapes to cover.png (pure Python, no dependencies).
-Usage: python3 tools/make_cover.py app/static/cover.png"""
+Usage: python3 tools/make_cover.py <out.png> [size in px, default 300]"""
 import math, struct, sys, zlib
 
-N, SS = 300, 3
+N = int(sys.argv[2]) if len(sys.argv) > 2 else 300
+SS = 3 if N <= 300 else 2
 K = N * SS / 64.0
 
 def rrect(x, y, x0, y0, x1, y1, r):

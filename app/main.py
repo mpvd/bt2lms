@@ -14,6 +14,7 @@ from aiohttp import web
 
 import lms
 import melody
+from bt import Bluetooth
 from player import Borrowed
 
 ARTIST = "mpvd"       # what LMS shows besides the title (same scheme as lms-kontrol)
@@ -29,6 +30,7 @@ DEFAULTS = {
     "lms_url": os.environ.get("LMS_URL", ""),
     "player_id": os.environ.get("PLAYER_ID", ""),
     "bt_name": os.environ.get("BT_NAME", "LMS"),
+    "bt_enabled": True,       # off: adapter powered down, nothing connects or pairs
     "bitrate": 256,
     "restore_enabled": True,  # give the player back after the phone left (off: it just stops after 10 s)
     "restore_limit_s": 300,    # connected shorter: old state; longer: player off (0 = always old state)
@@ -59,13 +61,14 @@ class App:
         if CONFIG.exists():
             self.settings.update(json.loads(CONFIG.read_text()))
         self.bc = Broadcaster()
-        # Bluetooth side (bt.py, later) fills this; None values = nothing connected.
-        self.bt = {"adapter": None, "device": None, "codec": None, "pairing_until": 0, "paired": []}
+        # bt.py fills this; None values = nothing connected.
+        self.bt = {"adapter": None, "device": None, "codec": None, "pairing_until": 0, "pair_code": None, "paired": []}
         self.streaming = False
         self.testing = None      # {"until": monotonic end, "seen": bool} while the test melody runs
         self.test_mp3 = b""
         self.events: set[asyncio.Queue] = set()
         self.player = Borrowed(self.settings)
+        self.btm = Bluetooth(self)
 
     def save(self):
         CONFIG.parent.mkdir(parents=True, exist_ok=True)
@@ -96,8 +99,8 @@ class App:
             except Exception:
                 pass
         return {"adapter": self.bt["adapter"], "device": self.bt["device"], "codec": self.bt["codec"],
-                "pairing_until": self.bt["pairing_until"], "paired": self.bt["paired"],
-                "streaming": self.streaming, "testing": self.testing is not None, "lms_ok": lms_ok,
+                "pairing_until": self.bt["pairing_until"], "pair_code": self.bt["pair_code"], "paired": self.bt["paired"],
+                "bt_enabled": self.settings["bt_enabled"], "streaming": self.streaming, "testing": self.testing is not None, "lms_ok": lms_ok,
                 "player": {"id": self.settings["player_id"], "name": name}}
 
     def notify(self):
@@ -147,6 +150,27 @@ async def api_settings_set(request):
     S.save()
     S.notify()
     return web.json_response({"ok": True})
+
+
+@routes.post("/api/pair")
+async def api_pair(_):
+    ok = S.btm.pair()
+    return web.json_response({"ok": ok}, status=200 if ok else 409)
+
+
+@routes.post("/api/pair/confirm")
+async def api_pair_confirm(request):
+    ok = bool((await request.json()).get("accept"))
+    return web.json_response({"ok": S.btm.answer_code(ok)})
+
+
+@routes.delete("/api/devices/{mac}")
+async def api_device_remove(request):
+    try:
+        found = await S.btm.remove(request.match_info["mac"])
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=502)
+    return web.json_response({"ok": found}, status=200 if found else 404)
 
 
 @routes.get("/api/players")
@@ -238,6 +262,21 @@ async def cover(_):
     return web.FileResponse(STATIC / "cover.png")
 
 
+@routes.get("/manifest.webmanifest")
+async def manifest(_):
+    return web.FileResponse(STATIC / "manifest.webmanifest", headers={"Content-Type": "application/manifest+json"})
+
+
+@routes.get("/sw.js")
+async def service_worker(_):
+    return web.FileResponse(STATIC / "sw.js", headers={"Content-Type": "text/javascript", "Cache-Control": "no-cache"})
+
+
+@routes.get("/icon-{size:(192|512)}.png")
+async def icon(request):
+    return web.FileResponse(STATIC / f"icon-{request.match_info['size']}.png")
+
+
 @routes.get("/favicon.svg")
 async def favicon(_):
     return web.FileResponse(STATIC / "favicon.svg")
@@ -320,7 +359,13 @@ async def events(request):
 
 async def on_start(app):
     app["watch"] = asyncio.create_task(watch_test())
+    app["bt"] = asyncio.create_task(S.btm.run())
     S.test_mp3 = await asyncio.get_running_loop().run_in_executor(None, melody.make_mp3)
+
+
+async def on_stop(app):
+    app["bt"].cancel()
+    await asyncio.gather(app["bt"], return_exceptions=True)
 
 
 def main():
@@ -328,6 +373,7 @@ def main():
     app = web.Application(middlewares=[auth])
     app.add_routes(routes)
     app.on_startup.append(on_start)
+    app.on_cleanup.append(on_stop)
     web.run_app(app, port=PORT, print=None)
 
 

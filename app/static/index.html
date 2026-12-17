@@ -7,6 +7,8 @@
 <title>bt2lms</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/cover.png">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<meta name="theme-color" content="#0b0e14">
 <style>
 :root{
   --bg:#0b0e14;--bg2:#121722;--card:#171d2b;--card2:#1d2536;--line:#262f44;
@@ -39,6 +41,7 @@ h1 small{display:block;font-size:.75rem;font-weight:500;color:var(--mut);letter-
 .orb svg{width:32px;height:32px;fill:none;stroke:var(--mut);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .orb.on{border-color:var(--ok);box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 14%,transparent)}
 .orb.on svg{stroke:var(--ok)}
+.orb.ready{border-color:var(--acc)}.orb.ready svg{stroke:var(--acc)}
 .orb.pair{border-color:var(--acc)}.orb.pair svg{stroke:var(--acc)}
 .orb.pair::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--acc);animation:ping 1.6s infinite}
 .orb.err{border-color:var(--bad)}.orb.err svg{stroke:var(--bad)}
@@ -73,6 +76,7 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
 .btn{width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-weight:700;font-size:1.02rem;cursor:pointer;color:#fff;min-height:54px;
   background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 35%,transparent)}
 .btn:active{transform:scale(.99)}
+.btn:disabled{background:var(--card2);color:var(--mut);border:1px solid var(--line);box-shadow:none;opacity:.55;cursor:not-allowed;transform:none}
 .btn.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line);box-shadow:none}
 .bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:12px}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:99px;transition:width 1s linear}
@@ -108,7 +112,8 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
 <section class="card">
   <div class="hero">
     <div class="orb" id="orb"><svg viewBox="0 0 24 24"><path d="M4 9v6h3l5 4V5L7 9H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></div>
-    <div><h3 id="hTitle"></h3><p id="hSub"></p></div>
+    <div style="flex:1;min-width:0"><h3 id="hTitle"></h3><p id="hSub"></p></div>
+    <label class="sw" style="align-self:flex-start"><input type="checkbox" id="fBt" aria-label="Bluetooth"><i></i></label>
   </div>
   <div class="grid">
     <div class="kv"><span data-i="adapter"></span><b id="kAdapter"></b></div>
@@ -176,13 +181,13 @@ de:{sub:"Bluetooth-Lautsprecher für Lyrion",adapter:"Adapter",codec:"Codec",str
  lmsAddr:"LMS-Adresse",player:"Ziel-Player",btName:"Bluetooth-Name",bitrate:"MP3-Bitrate (kbit/s)",restore:"Ausgangszustand des Players wiederherstellen",restoreSub:"Aus: Der Player stoppt 10 s nach dem Trennen",limit:"Wiederherstellen bei Verbindungen bis (Sekunden)",limitHint:"Kürzer verbunden: Der Player kehrt in seinen Ausgangszustand zurück (war er aus, geht er aus; spielte er, spielt er weiter). Länger: Der Player geht aus. 0 = immer der Ausgangszustand.",delay:"Wartezeit nach dem Trennen (Sekunden)",delayHint:"Verbindet das Smartphone in dieser Zeit wieder, bleibt alles wie es ist.",
  url:"Stream-URL",autoPlay:"Beim Verbinden abspielen",autoPlaySub:"Aus: Player startet erst, wenn Ton ankommt",test:"▶ Testmelodie abspielen",testStop:"■ Testmelodie stoppen",tested:"Läuft auf dem Ziel-Player (Ode an die Freude, gemeinfrei)",saved:"Gespeichert",noPlayer:"Erst einen Ziel-Player wählen und speichern",noAdapter:"Kein Adapter",hConn:"{d} verbunden",hConnS:"Streamt zu {p}",urlHint:"Automatisch ermittelt – nur ändern, wenn der LMS die Adresse nicht erreicht.",save:"Speichern",remove:"Entfernen",
  hIdle:"Bereit",hIdleS:"Wartet auf ein Handy",hPair:"Koppelmodus",hPairS:"Sichtbar für neue Geräte",hPlay:"Pixel 8 verbunden",hPlayS:"Streamt zu Wohnzimmer",hErr:"LMS nicht erreichbar",hErrS:"Handy verbunden, Ton kommt nicht an",
- ok:"OK",none:"–",off:"Aus",running:"läuft",connected:"verbunden",paired:"gekoppelt",lastSeen:"zuletzt verbunden"},
+ ok:"OK",btOn:"Bluetooth",btOnSub:"Aus: Das Smartphone kann sich nicht verbinden",hOff:"Bluetooth aus",hOffS:"Das Smartphone kann sich nicht verbinden",none:"–",off:"Aus",running:"läuft",connected:"verbunden",paired:"gekoppelt",lastSeen:"zuletzt verbunden"},
 en:{sub:"Bluetooth speaker for Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Target player",
  devices:"Devices",settings:"Settings",pair:"Pairable for 120 s",pairing:"Pairing active – {n} s left",pairHint:"Search for the device in your smartphone's Bluetooth list, select it and confirm the code shown.",codeTitle:"Pairing request",codeAsk:"Does this code match the one shown on the smartphone?",codeYes:"Matches",codeNo:"Cancel",
  lmsAddr:"LMS address",player:"Target player",btName:"Bluetooth name",bitrate:"MP3 bitrate (kbit/s)",restore:"Ausgangszustand des Players wiederherstellen",restoreSub:"Aus: Der Player stoppt 10 s nach dem Trennen",limit:"Wiederherstellen bei Verbindungen bis (Sekunden)",limitHint:"Kürzer verbunden: Der Player kehrt in seinen Ausgangszustand zurück (war er aus, geht er aus; spielte er, spielt er weiter). Länger: Der Player geht aus. 0 = immer der Ausgangszustand.",delay:"Wartezeit nach dem Trennen (Sekunden)",delayHint:"Verbindet das Smartphone in dieser Zeit wieder, bleibt alles wie es ist.",
  url:"Stream URL",autoPlay:"Play on connect",autoPlaySub:"Off: player starts only once audio arrives",test:"▶ Play test melody",testStop:"■ Stop test melody",tested:"Playing on the target player (Ode to Joy, public domain)",saved:"Saved",noPlayer:"Choose and save a target player first",noAdapter:"No adapter",hConn:"{d} connected",hConnS:"Streaming to {p}",urlHint:"Detected automatically – change only if the LMS cannot reach it.",save:"Save",remove:"Remove",
  hIdle:"Ready",hIdleS:"Waiting for a phone",hPair:"Pairing mode",hPairS:"Visible to new devices",hPlay:"Pixel 8 connected",hPlayS:"Streaming to Wohnzimmer",hErr:"LMS unreachable",hErrS:"Phone connected, audio not arriving",
- ok:"OK",none:"–",off:"Off",running:"running",connected:"connected",paired:"paired",lastSeen:"last connected"}};
+ ok:"OK",btOn:"Bluetooth",btOnSub:"Off: the smartphone cannot connect",hOff:"Bluetooth off",hOffS:"The smartphone cannot connect",none:"–",off:"Off",running:"running",connected:"connected",paired:"paired",lastSeen:"last connected"}};
 let lang=(navigator.language||"de").startsWith("en")?"en":"de", st=null, cfg=null, left=0;
 const $=id=>document.getElementById(id), t=k=>T[lang][k];
 const dotv=(c,x)=>`<span class="dot ${c}"></span>${x}`;
@@ -194,11 +199,13 @@ const post=(u,b)=>api(u,{method:"POST",headers:{"Content-Type":"application/json
 function view(){
   if(!st)return;
   const conn=!!st.device, pair=st.pairing_until*1000>Date.now(), name=st.player.name||st.player.id||t("none");
-  const mode=!st.adapter?"err0":conn?(st.lms_ok?"on":"err"):pair?"pair":"idle";
-  $("orb").className="orb "+({idle:"",pair:"pair",on:"on",err:"err",err0:"err"}[mode]);
-  $("hTitle").textContent=mode==="on"?t("hConn").replace("{d}",st.device):mode==="err"?t("hErr"):mode==="err0"?t("noAdapter"):t(pair?"hPair":"hIdle");
-  $("hSub").textContent=mode==="on"?t("hConnS").replace("{p}",name):mode==="err"?t("hErrS"):pair?t("hPairS"):t("hIdleS");
-  $("kAdapter").innerHTML=st.adapter?dotv("ok",esc(st.adapter)):dotv("bad",t("noAdapter"));
+  const on=st.bt_enabled!==false;
+  $("fBt").checked=on; $("pairBtn").disabled=!on;
+  const mode=!on?"off":!st.adapter?"err0":conn?(st.lms_ok?"on":"err"):pair?"pair":"idle";
+  $("orb").className="orb "+({idle:st.lms_ok&&st.player.id?"ready":"",off:"",pair:"pair",on:"on",err:"err",err0:"err"}[mode]);
+  $("hTitle").textContent=mode==="off"?t("hOff"):mode==="on"?t("hConn").replace("{d}",st.device):mode==="err"?t("hErr"):mode==="err0"?t("noAdapter"):t(pair?"hPair":"hIdle");
+  $("hSub").textContent=mode==="off"?t("hOffS"):mode==="on"?t("hConnS").replace("{p}",name):mode==="err"?t("hErrS"):pair?t("hPairS"):t("hIdleS");
+  $("kAdapter").innerHTML=!on?dotv("",t("off")):st.adapter?dotv("ok",esc(st.adapter)):dotv("bad",t("noAdapter"));
   $("kCodec").innerHTML=st.codec?dotv("ok",esc(st.codec)):dotv("",t("none"));
   $("kStream").innerHTML=st.streaming?dotv("ok",t("running")+eq):dotv("",t("off"));
   $("kLms").innerHTML=st.lms_ok?dotv("ok",esc(cfg?cfg.lms_url:"")):dotv(cfg&&cfg.lms_url?"bad":"",esc(cfg&&cfg.lms_url||t("none")));
@@ -258,6 +265,7 @@ $("testBtn").onclick=async()=>{
   else $("testMsg").textContent=r.ok?"":(r.error||"error");
 };
 $("pairBtn").onclick=()=>post("/api/pair");
+$("fBt").onchange=()=>post("/api/settings",{bt_enabled:$("fBt").checked});
 $("devList").onclick=e=>{const m=e.target.dataset.mac;if(m)fetch("/api/devices/"+encodeURIComponent(m),{method:"DELETE"})};
 $("lang").onclick=()=>{lang=lang==="de"?"en":"de";render()};
 $("theme").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light"};
@@ -269,6 +277,7 @@ function answer(accept){codeDone=codeSeen;codeView();post("/api/pair/confirm",{a
 $("codeOk").onclick=()=>answer(true);
 $("codeNo").onclick=()=>answer(false);
 render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 </script>
 </body>
 </html>
