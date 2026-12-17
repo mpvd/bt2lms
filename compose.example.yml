@@ -3,14 +3,14 @@ services:
     image: ghcr.io/mpvd/bt2lms:latest
     container_name: bt2lms
     network_mode: host      # Bluetooth sockets only exist in the host network namespace
-    privileged: true
+    privileged: true        # access to the Bluetooth adapter
     restart: unless-stopped
     environment:            # start values only; the web UI settings win once saved
       PORT: "8090"
       BT_NAME: "LMS Living Room"
       LMS_URL: "lms.example:9000"
-      PLAYER_ID: ""
+      PLAYER_ID: ""         # leave empty and choose the player in the web UI
       # BASIC_AUTH: "user:password"
     volumes:
-      - ./config:/config
-      - ./bluetooth:/var/lib/bluetooth
+      - ./config:/config                  # settings.json
+      - ./bluetooth:/var/lib/bluetooth    # pairings survive restarts
