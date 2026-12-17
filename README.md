@@ -13,8 +13,9 @@ phone ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3 stream) ─
 - **Web interface** (dark mode, German/English, phone first, installable as an app): status, pairing, settings.
 - **Safe pairing**: the box is visible only for 120 s after you press the button, and a pairing is accepted only after
   you confirmed the 6-digit code in the web interface (numeric comparison). Nobody next door can pair.
-- **Polite to the player**: it remembers power, play mode, repeat and shuffle, and gives them back after the phone left
-  (or switches the player off after a long session). If something else is playing on it, it is left alone.
+- **Polite to the player**: bt2lms remembers power, play mode, repeat and shuffle and gives them back after the phone
+  left (or switches the player off after a long session). If someone started something else on the player meanwhile,
+  bt2lms leaves it alone.
 - **Bluetooth on/off switch** in the web interface.
 - Settings are applied immediately, no restart needed.
 
@@ -22,15 +23,18 @@ phone ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3 stream) ─
 
 - A Linux host with Docker and a **Bluetooth adapter that supports A2DP** (a USB dongle with a Realtek or similar chip is fine;
   on Debian the `firmware-realtek` package may be needed).
-- **No `bluetoothd` on the host** for that adapter: the container brings its own BlueZ and must be the only user of the adapter.
+- **No `bluetoothd` on the host**: the container brings its own BlueZ and must be the only user of the adapter
+  (if it runs: `sudo systemctl disable --now bluetooth`).
 - Inside a **virtual machine**, pass the USB adapter through to the VM (the container then uses the VM's adapter).
 - An LMS 8 or newer that can reach the box over HTTP, and a player on it.
+- Images are built for amd64 and arm64.
 
 ## Quick start
 
 ```sh
-curl -O https://raw.githubusercontent.com/mpvd/bt2lms/main/compose.example.yml
-mv compose.example.yml compose.yml    # edit LMS_URL and BT_NAME
+mkdir bt2lms && cd bt2lms
+curl -o compose.yml https://raw.githubusercontent.com/mpvd/bt2lms/main/compose.example.yml
+nano compose.yml        # set LMS_URL and BT_NAME
 docker compose up -d
 ```
 
@@ -60,10 +64,8 @@ network or behind a reverse proxy.
 The **test melody** button plays a short public-domain tune (Beethoven, *Ode to Joy*, synthesised by the app) on the target
 player, so you can check the chain without a phone.
 
-## Installing the web interface as an app
-
-Chrome offers *Install app* only for pages served over **HTTPS**, for example behind a reverse proxy with a certificate. Over
-plain HTTP you can only add a shortcut. Reverse proxy tip: switch response buffering off, the live status uses Server-Sent Events.
+**As an app on the phone:** Chrome offers *Install app* only over **HTTPS** (e.g. behind a reverse proxy with a certificate;
+switch response buffering off there, the live status uses Server-Sent Events). Over plain HTTP you get a shortcut only.
 
 ## Limits
 
@@ -82,6 +84,13 @@ plain HTTP you can only add a shortcut. Reverse proxy tip: switch response buffe
 - **Connected, but no sound on the player:** is the LMS reachable (green LMS entry)? Can the LMS fetch `http://<box>:8090/stream.m3u`?
   Set the stream URL manually if the box has several addresses.
 - Logs: `docker logs bt2lms`.
+
+## Building it yourself
+
+```sh
+docker build -t bt2lms .                     # then use image: bt2lms in compose.yml
+docker run --rm -v "$PWD/tests:/tests:ro" bt2lms python3 -m unittest discover -s /tests
+```
 
 ## Privacy
 
