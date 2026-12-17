@@ -83,6 +83,14 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
 .dev div{flex:1;min-width:0}.dev b{display:block}.dev small{color:var(--mut)}
 .x{border:1px solid var(--line);background:transparent;color:var(--bad);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;font-size:.85rem}
 .badge{font-size:.7rem;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);font-weight:700}
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(5,8,14,.72);backdrop-filter:blur(6px)}
+.ov[hidden]{display:none}
+.dlg{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 22px;text-align:center;box-shadow:var(--shadow)}
+.dlg h3{font-size:.78rem;text-transform:uppercase;letter-spacing:1.4px;color:var(--mut)}
+.code{font:700 2.8rem/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.18em;margin:18px 0 14px;padding-left:.18em;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.dlg p{color:var(--mut);margin-bottom:6px}
+.dlg .btn{margin-top:16px}.dlg .btn.ghost{margin-top:10px}
 .hint{color:var(--mut);font-size:.82rem;margin-top:8px}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.hero{gap:14px}}
 </style>
@@ -151,16 +159,26 @@ input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,tran
 </div>
 
 
+<div class="ov" id="codeOv" hidden role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+  <div class="dlg">
+    <h3 id="codeTitle" data-i="codeTitle"></h3>
+    <div class="code" id="codeVal"></div>
+    <p data-i="codeAsk"></p>
+    <div class="bar"><i id="codeBar"></i></div>
+    <button class="btn" id="codeOk" data-i="codeYes"></button>
+    <button class="btn ghost" id="codeNo" data-i="codeNo"></button>
+  </div>
+</div>
 <script>
 const T={
 de:{sub:"Bluetooth-Lautsprecher für Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Ziel-Player",
- devices:"Geräte",settings:"Einstellungen",pair:"120 s koppelbar",pairing:"Koppeln aktiv – noch {n} s",pairHint:"Gerät am Handy unter Bluetooth suchen und auswählen.",
+ devices:"Geräte",settings:"Einstellungen",pair:"120 s koppelbar",pairing:"Koppeln aktiv – noch {n} s",pairHint:"Gerät am Smartphone unter Bluetooth suchen, auswählen und den angezeigten Code bestätigen.",codeTitle:"Kopplungsanfrage",codeAsk:"Stimmt dieser Code mit der Anzeige auf dem Smartphone überein?",codeYes:"Stimmt",codeNo:"Abbrechen",
  lmsAddr:"LMS-Adresse",player:"Ziel-Player",btName:"Bluetooth-Name",bitrate:"MP3-Bitrate (kbit/s)",restore:"Ausgangszustand des Players wiederherstellen",restoreSub:"Aus: Der Player stoppt 10 s nach dem Trennen",limit:"Wiederherstellen bei Verbindungen bis (Sekunden)",limitHint:"Kürzer verbunden: Der Player kehrt in seinen Ausgangszustand zurück (war er aus, geht er aus; spielte er, spielt er weiter). Länger: Der Player geht aus. 0 = immer der Ausgangszustand.",delay:"Wartezeit nach dem Trennen (Sekunden)",delayHint:"Verbindet das Smartphone in dieser Zeit wieder, bleibt alles wie es ist.",
  url:"Stream-URL",autoPlay:"Beim Verbinden abspielen",autoPlaySub:"Aus: Player startet erst, wenn Ton ankommt",test:"▶ Testmelodie abspielen",testStop:"■ Testmelodie stoppen",tested:"Läuft auf dem Ziel-Player (Ode an die Freude, gemeinfrei)",saved:"Gespeichert",noPlayer:"Erst einen Ziel-Player wählen und speichern",noAdapter:"Kein Adapter",hConn:"{d} verbunden",hConnS:"Streamt zu {p}",urlHint:"Automatisch ermittelt – nur ändern, wenn der LMS die Adresse nicht erreicht.",save:"Speichern",remove:"Entfernen",
  hIdle:"Bereit",hIdleS:"Wartet auf ein Handy",hPair:"Koppelmodus",hPairS:"Sichtbar für neue Geräte",hPlay:"Pixel 8 verbunden",hPlayS:"Streamt zu Wohnzimmer",hErr:"LMS nicht erreichbar",hErrS:"Handy verbunden, Ton kommt nicht an",
  ok:"OK",none:"–",off:"Aus",running:"läuft",connected:"verbunden",paired:"gekoppelt",lastSeen:"zuletzt verbunden"},
 en:{sub:"Bluetooth speaker for Lyrion",adapter:"Adapter",codec:"Codec",stream:"Stream",lms:"LMS",target:"Target player",
- devices:"Devices",settings:"Settings",pair:"Pairable for 120 s",pairing:"Pairing active – {n} s left",pairHint:"Search for the device in your phone's Bluetooth list and select it.",
+ devices:"Devices",settings:"Settings",pair:"Pairable for 120 s",pairing:"Pairing active – {n} s left",pairHint:"Search for the device in your smartphone's Bluetooth list, select it and confirm the code shown.",codeTitle:"Pairing request",codeAsk:"Does this code match the one shown on the smartphone?",codeYes:"Matches",codeNo:"Cancel",
  lmsAddr:"LMS address",player:"Target player",btName:"Bluetooth name",bitrate:"MP3 bitrate (kbit/s)",restore:"Ausgangszustand des Players wiederherstellen",restoreSub:"Aus: Der Player stoppt 10 s nach dem Trennen",limit:"Wiederherstellen bei Verbindungen bis (Sekunden)",limitHint:"Kürzer verbunden: Der Player kehrt in seinen Ausgangszustand zurück (war er aus, geht er aus; spielte er, spielt er weiter). Länger: Der Player geht aus. 0 = immer der Ausgangszustand.",delay:"Wartezeit nach dem Trennen (Sekunden)",delayHint:"Verbindet das Smartphone in dieser Zeit wieder, bleibt alles wie es ist.",
  url:"Stream URL",autoPlay:"Play on connect",autoPlaySub:"Off: player starts only once audio arrives",test:"▶ Play test melody",testStop:"■ Stop test melody",tested:"Playing on the target player (Ode to Joy, public domain)",saved:"Saved",noPlayer:"Choose and save a target player first",noAdapter:"No adapter",hConn:"{d} connected",hConnS:"Streaming to {p}",urlHint:"Detected automatically – change only if the LMS cannot reach it.",save:"Save",remove:"Remove",
  hIdle:"Ready",hIdleS:"Waiting for a phone",hPair:"Pairing mode",hPairS:"Visible to new devices",hPlay:"Pixel 8 connected",hPlayS:"Streaming to Wohnzimmer",hErr:"LMS unreachable",hErrS:"Phone connected, audio not arriving",
@@ -192,10 +210,19 @@ function view(){
   $("devList").innerHTML=st.paired.map(d=>
    `<div class="dev"><div class="ic">${phone}</div><div><b>${esc(d.name)}</b><small>${d.connected?"":t("paired")}</small></div>${d.connected?`<span class="badge">${t("connected")}</span>`:""}<button class="x" data-mac="${esc(d.mac)}">${t("remove")}</button></div>`).join("");
 }
+let codeSeen=null, codeDeadline=0, codeDone=null;
+function codeView(){
+  const c=st&&st.pair_code;
+  if(!c){codeSeen=null;codeDone=null}
+  else if(c!==codeSeen){codeSeen=c;codeDeadline=Date.now()+30000;codeDone=null}
+  const left=codeDeadline-Date.now(), show=!!c&&codeDone!==c&&left>0;
+  $("codeOv").hidden=!show;
+  if(show){$("codeVal").textContent=c;$("codeBar").style.width=(left/30000*100)+"%"}
+}
 function render(){
   document.documentElement.lang=lang;
   document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
-  $("lang").textContent=lang.toUpperCase(); view(); testView();
+  $("lang").textContent=lang.toUpperCase(); view(); testView(); codeView();
 }
 async function loadCfg(){
   cfg=await api("/api/settings");
@@ -236,8 +263,11 @@ $("lang").onclick=()=>{lang=lang==="de"?"en":"de";render()};
 $("theme").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light"};
 document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b)));
 document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
-loadCfg().then(()=>{const es=new EventSource("/api/events");es.onmessage=e=>{st=JSON.parse(e.data);view();testView()}});
-setInterval(()=>{if(st&&st.pairing_until*1000>Date.now())view()},1000);
+loadCfg().then(()=>{const es=new EventSource("/api/events");es.onmessage=e=>{st=JSON.parse(e.data);view();testView();codeView()}});
+setInterval(()=>{if(st&&st.pairing_until*1000>Date.now())view();codeView()},500);
+function answer(accept){codeDone=codeSeen;codeView();post("/api/pair/confirm",{accept})}
+$("codeOk").onclick=()=>answer(true);
+$("codeNo").onclick=()=>answer(false);
 render();
 </script>
 </body>
