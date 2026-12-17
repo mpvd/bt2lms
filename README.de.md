@@ -18,6 +18,12 @@ Handy ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3-Stream) ─
 - **Bluetooth-Schalter** in der Weboberfläche.
 - Einstellungen wirken sofort, ohne Neustart.
 
+<p align="center">
+  <img src="docs/screenshots/status.png" alt="Status bei verbundenem Handy" width="30%">
+  <img src="docs/screenshots/pairing.png" alt="Koppeln: Code vergleichen" width="30%">
+  <img src="docs/screenshots/settings.png" alt="Einstellungen" width="30%">
+</p>
+
 ## Voraussetzungen
 
 - Linux-Rechner mit Docker und einem **Bluetooth-Adapter mit A2DP** (ein USB-Dongle mit Realtek-Chip o. Ä. genügt;

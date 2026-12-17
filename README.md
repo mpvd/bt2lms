@@ -19,6 +19,12 @@ phone ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3 stream) ─
 - **Bluetooth on/off switch** in the web interface.
 - Settings are applied immediately, no restart needed.
 
+<p align="center">
+  <img src="docs/screenshots/status.png" alt="Status while a phone is connected" width="30%">
+  <img src="docs/screenshots/pairing.png" alt="Pairing: compare the code" width="30%">
+  <img src="docs/screenshots/settings.png" alt="Settings" width="30%">
+</p>
+
 ## Requirements
 
 - A Linux host with Docker and a **Bluetooth adapter that supports A2DP** (a USB dongle with a Realtek or similar chip is fine;
