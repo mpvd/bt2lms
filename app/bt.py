@@ -18,7 +18,8 @@ AGENT_PATH = "/bt2lms/agent"
 PAIR_WINDOW_S = 120
 CODE_WAIT_S = 30       # how long the code stays in the web UI waiting for "matches"
 DBUS_SOCKET = Path("/run/dbus/system_bus_socket")
-SILENCE_AFTER = 0.05    # no sound for this long (s) -> feed silence so the stream keeps its pace
+SILENCE_AFTER = 0.25    # no sound for this long (s) -> feed silence so the stream keeps its pace
+MAX_AHEAD = 0.4         # stream may run at most this far (s) ahead of the wall clock; late bursts beyond are dropped
 LIVE_FOR = 1.5          # "stream active" while sound arrived within this many seconds
 
 
@@ -387,8 +388,12 @@ class Bluetooth:
                     S.bc.push(data)
             pump = asyncio.create_task(pump_mp3())
 
+            # Audio clock: frames handed to lame vs. frames the wall clock says are due. Radio gaps are
+            # filled with silence only as far as we are behind, and late bursts are trimmed once we run
+            # ahead, so Bluetooth jitter cannot pile up as extra latency at the player.
             frame = 2 * ch
-            last_emit = time.monotonic()
+            t0 = time.monotonic()
+            sent = 0
             while True:
                 try:
                     data = await asyncio.wait_for(pcm.stdout.read(4096), SILENCE_AFTER)
@@ -399,15 +404,18 @@ class Bluetooth:
                         out = bytearray(len(data) * 2)
                         out[0::4], out[1::4], out[2::4], out[3::4] = data[0::2], data[1::2], data[0::2], data[1::2]
                         data = bytes(out)
-                    self.last_data = last_emit = time.monotonic()
+                    self.last_data = now = time.monotonic()
+                    room = int((now - t0 + MAX_AHEAD) * rate) - sent
+                    data = data[:max(0, room) * 4]
                 except asyncio.TimeoutError:
                     now = time.monotonic()
-                    data = bytes(int((now - last_emit) * rate) * 4)
-                    last_emit = now
+                    data = bytes(max(0, int((now - t0) * rate) - sent) * 4)
+                sent += len(data) // 4
                 if pump.done():
                     raise RuntimeError("lame ended")
-                lame.stdin.write(data)
-                await lame.stdin.drain()
+                if data:
+                    lame.stdin.write(data)
+                    await lame.stdin.drain()
                 live = time.monotonic() - self.last_data < LIVE_FOR
                 if live != S.streaming:
                     S.streaming = live
