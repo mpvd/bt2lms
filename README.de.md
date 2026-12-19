@@ -16,6 +16,8 @@ Handy ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3-Stream) ─
 - **Rücksichtsvoll zum Player**: bt2lms merkt sich Power, Wiedergabemodus, Repeat und Shuffle und gibt sie zurück, wenn das Handy
   geht (nach langer Sitzung schaltet es den Player aus). Hat inzwischen jemand anderes etwas darauf gestartet, bleibt der Player unberührt.
 - **Bluetooth-Schalter** in der Weboberfläche.
+- **Immer 100 % Lautstärke**, pro gekoppeltem Handy: Man muss das Handy nicht erst aufdrehen (etwa wenn die
+  Bluetooth-Lautstärke vom Kopfhörer her leise steht).
 - Einstellungen wirken sofort, ohne Neustart.
 
 <p align="center">
@@ -68,6 +70,10 @@ Weboberfläche und Stream ein; ohne gibt es **keine Anmeldung** – nur im vertr
 Der Knopf **Testmelodie** spielt eine kurze gemeinfreie Melodie (Beethoven, *Ode an die Freude*, von der App selbst erzeugt) auf dem
 Ziel-Player, damit man die Kette ohne Handy prüfen kann.
 
+**Immer 100 % Lautstärke** (pro Gerät in der Geräteliste, standardmäßig an): Der Lautstärkeregler am Handy wirkt nicht,
+bt2lms gibt den Ton immer mit voller Lautstärke weiter, die Lautstärke stellt man am Player ein. Aus: Das Handy regelt die
+Lautstärke. Das klappt bei Handys, die ihre Lautstärke an den Lautsprecher übergeben (Android: „absolute Lautstärke“, Standard).
+
 **Als App aufs Handy:** Chrome bietet *App installieren* nur über **HTTPS** an (z. B. hinter einem Reverseproxy mit Zertifikat;
 dort die Pufferung der Antworten abschalten, der Live-Status nutzt Server-Sent Events). Über reines HTTP gibt es nur eine Verknüpfung.
 
@@ -76,7 +82,7 @@ dort die Pufferung der Antworten abschalten, der Live-Status nutzt Server-Sent E
 - **Verzögerung ca. 2–5 Sekunden.** Für Musik gut, für Video nicht.
 - **Doppelt komprimiert** (SBC vom Handy, dann MP3 zum LMS). Fürs Nebenbeihören gut genug.
 - **Nur SBC.** Das BlueALSA von Debian ist ohne AAC gebaut, deshalb handeln Handys SBC aus.
-- Ein Handy zur Zeit. Keine Lautstärkesteuerung vom Handy (die Lautstärke stellt man am Player ein).
+- Ein Handy zur Zeit. Die Lautstärketasten des Handys ändern nicht die Lautstärke des Players.
 - Weboberfläche und Stream sind nicht verschlüsselt.
 
 ## Fehlersuche

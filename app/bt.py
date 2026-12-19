@@ -291,8 +291,10 @@ class Bluetooth:
                 elif not val(d, "Trusted", False):
                     await self.disconnect(path)                   # paired outside the window: not ours
                     continue
-                paired.append({"mac": val(d, "Address"), "name": val(d, "Alias") or val(d, "Address"),
-                               "connected": bool(val(d, "Connected", False))})
+                mac = val(d, "Address", "").upper()
+                paired.append({"mac": mac, "name": val(d, "Alias") or mac,
+                               "connected": bool(val(d, "Connected", False)),
+                               "full_volume": mac not in S.settings["phone_volume"]})
             elif val(d, "Connected", False) and not window:
                 await self.disconnect(path)                       # unknown device that got through: out
             if val(d, "Connected", False):
@@ -316,6 +318,7 @@ class Bluetooth:
             if d and val(d, "Address", "").upper() == mac.upper():
                 a = path.rsplit("/", 1)[0]
                 await self.call("org.bluez", a, "org.bluez.Adapter1", "RemoveDevice", "o", [path])
+                self.S.set_full_volume(mac.upper(), True)      # forget its volume choice too
                 return True
         return False
 
@@ -338,6 +341,26 @@ class Bluetooth:
             ses = None
         if pcm and not ses:
             await self.start_session(*pcm)
+            ses = self.session
+        if ses:
+            await self.apply_volume(ses, val(pcm[1], "Device"))
+
+    async def apply_volume(self, ses, device_path: str):
+        """Always 100 %: bluealsa stops scaling the sound by the phone's slider (soft-volume off) and the slider is
+        moved to the top once. Otherwise bluealsa scales as usual. Applied on connect and when the switch changes."""
+        mac = device_path.rsplit("dev_", 1)[-1].replace("_", ":").upper()
+        full = mac not in self.S.settings["phone_volume"]
+        if ses.get("full_volume") == full:
+            return
+        ses["full_volume"] = full
+        cmds = [["soft-volume", ses["pcm"], "off"], ["volume", ses["pcm"], "127", "127"]] if full \
+            else [["soft-volume", ses["pcm"], "on"]]
+        for c in cmds:
+            p = await asyncio.create_subprocess_exec("bluealsa-cli", "-q", *c)
+            if await p.wait():
+                log.warning("bluealsa-cli %s failed", " ".join(c))
+                ses.pop("full_volume", None)
+        log.info("volume %s: %s", mac, "always 100 %" if full else "from the phone")
 
     async def start_session(self, path, p, device):
         S, bt = self.S, self.S.bt

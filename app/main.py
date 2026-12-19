@@ -37,6 +37,7 @@ DEFAULTS = {
     "disconnect_delay_s": 5,   # wait this long after the phone left (at least 1)
     "auto_play": True,        # start the player on connect; off = start when audio arrives
     "stream_url": "",         # empty = detect automatically
+    "phone_volume": [],       # MACs whose own volume slider counts; all others always get 100 %
 }
 
 
@@ -103,6 +104,15 @@ class App:
                 "bt_enabled": self.settings["bt_enabled"], "streaming": self.streaming, "testing": self.testing is not None, "lms_ok": lms_ok,
                 "player": {"id": self.settings["player_id"], "name": name}}
 
+    def set_full_volume(self, mac: str, full: bool):
+        macs = [m for m in self.settings["phone_volume"] if m != mac]
+        self.settings["phone_volume"] = macs if full else macs + [mac]
+        self.save()
+        for d in self.bt["paired"]:
+            if d["mac"].upper() == mac:
+                d["full_volume"] = full
+        self.notify()
+
     def notify(self):
         for q in self.events:
             q.put_nowait(1)
@@ -143,7 +153,7 @@ async def api_settings(request):
 async def api_settings_set(request):
     data = await request.json()
     for k, d in DEFAULTS.items():
-        if k in data:
+        if k in data and not isinstance(d, list):
             S.settings[k] = bool(data[k]) if isinstance(d, bool) else type(d)(data[k])
     S.settings["disconnect_delay_s"] = max(1, S.settings["disconnect_delay_s"])
     S.settings["restore_limit_s"] = max(0, S.settings["restore_limit_s"])
@@ -171,6 +181,15 @@ async def api_device_remove(request):
     except Exception as e:
         return web.json_response({"error": str(e)}, status=502)
     return web.json_response({"ok": found}, status=200 if found else 404)
+
+
+@routes.put("/api/devices/{mac}")
+async def api_device_set(request):
+    """{"full_volume": bool}: on = always 100 %, off = the phone's volume slider counts."""
+    mac = request.match_info["mac"].upper()
+    full = bool((await request.json()).get("full_volume", True))
+    S.set_full_volume(mac, full)
+    return web.json_response({"ok": True})
 
 
 @routes.get("/api/players")

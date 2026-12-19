@@ -17,6 +17,8 @@ phone ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3 stream) ─
   left (or switches the player off after a long session). If someone started something else on the player meanwhile,
   bt2lms leaves it alone.
 - **Bluetooth on/off switch** in the web interface.
+- **Always 100 % volume**, per paired phone: no need to turn the phone up first (e.g. when its Bluetooth volume is
+  low from headphones).
 - Settings are applied immediately, no restart needed.
 
 <p align="center">
@@ -70,6 +72,10 @@ network or behind a reverse proxy.
 The **test melody** button plays a short public-domain tune (Beethoven, *Ode to Joy*, synthesised by the app) on the target
 player, so you can check the chain without a phone.
 
+**Always 100 % volume** (per device in the device list, on by default): the phone's volume slider has no effect, bt2lms
+always passes the sound on at full level and you set the volume at the player. Off: the phone controls the volume. This
+works with phones that hand their volume to the speaker (Android: "absolute volume", the default).
+
 **As an app on the phone:** Chrome offers *Install app* only over **HTTPS** (e.g. behind a reverse proxy with a certificate;
 switch response buffering off there, the live status uses Server-Sent Events). Over plain HTTP you get a shortcut only.
 
@@ -78,7 +84,7 @@ switch response buffering off there, the live status uses Server-Sent Events). O
 - **Delay of about 2–5 seconds.** Fine for music, not for video.
 - **Sound is compressed twice** (SBC from the phone, then MP3 to the LMS). Good enough for casual listening.
 - **SBC only.** Debian's BlueALSA is built without AAC, so phones negotiate SBC.
-- One phone at a time. No phone volume control yet (the volume is set at the player).
+- One phone at a time. The phone's volume keys do not change the player's volume.
 - The web interface and the stream have no encryption of their own.
 
 ## Troubleshooting
