@@ -12,6 +12,9 @@ from dbus_fast import BusType, DBusError, Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
 from dbus_fast.service import ServiceInterface, method
 
+import lms
+from volkeys import KeyFilter, to_phone
+
 log = logging.getLogger("bt2lms.bt")
 
 AGENT_PATH = "/bt2lms/agent"
@@ -20,6 +23,7 @@ CODE_WAIT_S = 30       # how long the code stays in the web UI waiting for "matc
 DBUS_SOCKET = Path("/run/dbus/system_bus_socket")
 SILENCE_AFTER = 0.25    # no sound for this long (s) -> feed silence so the stream keeps its pace
 MAX_AHEAD = 0.4         # stream may run at most this far (s) ahead of the wall clock; late bursts beyond are dropped
+VOL_EVERY = 0.15        # volume keys: at most one mixer command this often (the last value wins)
 LIVE_FOR = 1.5          # "stream active" while sound arrived within this many seconds
 
 
@@ -187,6 +191,10 @@ class Bluetooth:
         await self.spawn("bluealsa", "-p", "a2dp-sink", "--loglevel=info")
         self.bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
         self.bus.export(AGENT_PATH, Agent(self))
+        self.bus.add_message_handler(self.on_signal)
+        await self.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s",
+                        ["type='signal',sender='org.bluealsa',interface='org.freedesktop.DBus.Properties',"
+                         "member='PropertiesChanged'"])
         registered = False
         try:
             while all(p.returncode is None for p in self.procs):
@@ -294,7 +302,8 @@ class Bluetooth:
                 mac = val(d, "Address", "").upper()
                 paired.append({"mac": mac, "name": val(d, "Alias") or mac,
                                "connected": bool(val(d, "Connected", False)),
-                               "full_volume": mac not in S.settings["phone_volume"]})
+                               "full_volume": mac not in S.settings["phone_volume"],
+                               "player_volume": mac not in S.settings["player_volume_off"]})
             elif val(d, "Connected", False) and not window:
                 await self.disconnect(path)                       # unknown device that got through: out
             if val(d, "Connected", False):
@@ -318,7 +327,8 @@ class Bluetooth:
             if d and val(d, "Address", "").upper() == mac.upper():
                 a = path.rsplit("/", 1)[0]
                 await self.call("org.bluez", a, "org.bluez.Adapter1", "RemoveDevice", "o", [path])
-                self.S.set_full_volume(mac.upper(), True)      # forget its volume choice too
+                self.S.set_full_volume(mac.upper(), True)      # forget its volume choices too
+                self.S.set_player_volume(mac.upper(), True)
                 return True
         return False
 
@@ -346,21 +356,75 @@ class Bluetooth:
             await self.apply_volume(ses, val(pcm[1], "Device"))
 
     async def apply_volume(self, ses, device_path: str):
-        """Always 100 %: bluealsa stops scaling the sound by the phone's slider (soft-volume off) and the slider is
-        moved to the top once. Otherwise bluealsa scales as usual. Applied on connect and when the switch changes."""
+        """Always 100 %: bluealsa stops scaling the sound by the phone's slider (soft-volume off). With the volume keys
+        switch on, the slider is set to the player's current volume and later key presses go to the player
+        (on_signal); with it off, the slider is moved to the top once. Otherwise bluealsa scales as usual.
+        Applied on connect and when a switch changes."""
         mac = device_path.rsplit("dev_", 1)[-1].replace("_", ":").upper()
         full = mac not in self.S.settings["phone_volume"]
-        if ses.get("full_volume") == full:
+        keys = full and mac not in self.S.settings["player_volume_off"]
+        if ses.get("vol_state") == (full, keys):
             return
-        ses["full_volume"] = full
-        cmds = [["soft-volume", ses["pcm"], "off"], ["volume", ses["pcm"], "127", "127"]] if full \
-            else [["soft-volume", ses["pcm"], "on"]]
+        ses["vol_state"] = (full, keys)
+        ses["keys_on"] = False               # no key handling while we are changing the phone's volume
+        pcm, flt = ses["pcm"], ses["filter"]
+        cmds = []
+        if full:
+            cmds.append(["soft-volume", pcm, "off"])
+            level = 127
+            if keys:
+                try:
+                    v = (await lms.status(self.S.settings["lms_url"], self.S.settings["player_id"]))["volume"]
+                except Exception as e:
+                    log.warning("player volume unknown: %s", e)
+                    v = None
+                level = None if v is None else to_phone(v)     # unknown: leave the slider alone
+            if level is not None:
+                cmds.append(["volume", pcm, str(level), str(level)])
+                flt.set_own(level, time.monotonic())            # the phone echoes this (maybe the next step)
+        else:
+            cmds.append(["soft-volume", pcm, "on"])
         for c in cmds:
             p = await asyncio.create_subprocess_exec("bluealsa-cli", "-q", *c)
             if await p.wait():
                 log.warning("bluealsa-cli %s failed", " ".join(c))
-                ses.pop("full_volume", None)
-        log.info("volume %s: %s", mac, "always 100 %" if full else "from the phone")
+                ses.pop("vol_state", None)
+        if full and keys and level is not None:
+            flt.set_own(level, time.monotonic())
+        ses["keys_on"] = keys
+        mode = "from the phone" if not full else \
+            f"always 100 %, keys control the player (phone at {level})" if keys else "always 100 %"
+        log.info("volume %s: %s", mac, mode)
+
+    def on_signal(self, msg):
+        """bluealsa PropertiesChanged (instant, not via the polling loop): a Volume change on the running session's
+        PCM while the phone's keys control the player -> hand real key presses to the player (coalesced)."""
+        if msg.message_type != MessageType.SIGNAL or msg.member != "PropertiesChanged":
+            return None
+        ses = self.session
+        if not ses or not ses.get("keys_on") or msg.path != ses["pcm"] or len(msg.body) < 2 \
+                or msg.body[0] != "org.bluealsa.PCM1":
+            return None
+        v = msg.body[1].get("Volume")
+        if v is None:
+            return None
+        act = ses["filter"].accept(v.value, time.monotonic())
+        log.info("phone volume %s -> %s", v.value,
+                 f"player {act[0]} %{' (mute)' if act[1] else ''}" if act else "ignored")
+        if act:
+            ses["pending"] = act
+            if not ses.get("vtask") or ses["vtask"].done():
+                ses["vtask"] = asyncio.create_task(self.send_volume(ses))
+        return None
+
+    async def send_volume(self, ses):
+        while ses.get("pending"):
+            level, muted = ses.pop("pending")
+            try:
+                await self.S.player.volume_key(level, muted)
+            except Exception as e:
+                log.warning("volume to player failed: %s", e)
+            await asyncio.sleep(VOL_EVERY)
 
     async def start_session(self, path, p, device):
         S, bt = self.S, self.S.bt
@@ -368,7 +432,7 @@ class Bluetooth:
         codec = val(p, "Codec", "")
         log.info("connected: %s, %s %d Hz %d ch (%s)", device, codec, rate, ch, val(p, "Format"))
         self.session = {"pcm": path, "rate": rate, "bitrate": S.settings["bitrate"], "device": device,
-                        "started": False}
+                        "started": False, "filter": KeyFilter(time.monotonic())}
         self.session["task"] = asyncio.create_task(self.pipeline(self.session, rate, ch))
         bt["device"], bt["codec"] = device, str(codec).upper()
         S.notify()
@@ -381,6 +445,8 @@ class Bluetooth:
         ses, self.session = self.session, None
         if not ses:
             return
+        if ses.get("vtask"):
+            ses["vtask"].cancel()
         ses["task"].cancel()
         try:
             await ses["task"]

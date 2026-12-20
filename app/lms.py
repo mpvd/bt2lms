@@ -30,11 +30,12 @@ async def stop_preview(addr: str, player: str):
 
 
 async def status(addr: str, player: str) -> dict:
-    """mode (play/pause/stop), power and the URL of the current entry."""
+    """mode (play/pause/stop), power, the URL of the current entry, repeat/shuffle and volume (None if unknown)."""
     res = await rpc(addr, player, ["status", "-", 1, "tags:u"])
     loop = res.get("playlist_loop") or [{}]
     return {"mode": res.get("mode", ""), "power": bool(int(res.get("power", 1))), "url": loop[0].get("url", ""),
-            "repeat": int(res.get("playlist repeat", 0)), "shuffle": int(res.get("playlist shuffle", 0))}
+            "repeat": int(res.get("playlist repeat", 0)), "shuffle": int(res.get("playlist shuffle", 0)),
+            "volume": abs(int(res["mixer volume"])) if res.get("mixer volume") is not None else None}
 
 
 async def command(addr: str, player: str, cmd: list):

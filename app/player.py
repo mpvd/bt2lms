@@ -17,7 +17,9 @@ STOP_DELAY = 10    # seconds until the player stops after the phone left, when r
 class Borrowed:
     def __init__(self, settings):
         self.settings = settings          # dict, read on every use (changes apply at once)
-        self.snapshot = None              # {"lms", "player", "mode", "power"}
+        self.snapshot = None              # {"lms", "player", "mode", "power", "repeat", "shuffle", "volume"}
+        self.vol_touched = False          # bt2lms changed the player's volume in this session (phone keys)
+        self.vol_muted = False
         self.task = None
         self.session_start = None         # Bluetooth: when the phone connected
 
@@ -28,7 +30,8 @@ class Borrowed:
         if remember and self.snapshot is None:
             st = await lms.status(s["lms_url"], s["player_id"])
             self.snapshot = {"lms": s["lms_url"], "player": s["player_id"], "mode": st["mode"], "power": st["power"],
-                             "repeat": st["repeat"], "shuffle": st["shuffle"]}
+                             "repeat": st["repeat"], "shuffle": st["shuffle"], "volume": st["volume"]}
+            self.vol_touched = self.vol_muted = False
         await lms.preview(s["lms_url"], s["player_id"], playlist_url, title)
         if remember and self.snapshot["repeat"] != 0:      # else the one-entry preview would loop for ever
             await lms.command(s["lms_url"], s["player_id"], ["playlist", "repeat", "0"])
@@ -42,6 +45,27 @@ class Borrowed:
         """Someone else took the player over: nothing to give back."""
         self.cancel()
         self.snapshot = None
+        self.vol_touched = self.vol_muted = False
+
+    async def volume_key(self, level: int, muted: bool):
+        """A real volume key press on the phone: set the player's volume (0..100) or its muting."""
+        s = self.settings
+        if self.snapshot is None and s["restore_enabled"]:
+            log.info("volume key ignored: player not borrowed")
+            return                        # player not borrowed yet: nothing to give back later, so do not touch it
+        lms_url, player = (self.snapshot["lms"], self.snapshot["player"]) if self.snapshot \
+            else (s["lms_url"], s["player_id"])
+        self.vol_touched = True
+        if muted:
+            self.vol_muted = True
+            log.info("volume key: player muted")
+            await lms.command(lms_url, player, ["mixer", "muting", "1"])
+            return
+        if self.vol_muted:
+            self.vol_muted = False
+            await lms.command(lms_url, player, ["mixer", "muting", "0"])
+        log.info("volume key: player volume %d", level)
+        await lms.command(lms_url, player, ["mixer", "volume", str(level)])
 
     def release_in(self, delay: float, fragment: str, off: bool = False):
         self.cancel()
@@ -70,12 +94,17 @@ class Borrowed:
         try:
             await asyncio.sleep(delay)
             snap, self.snapshot, self.task = self.snapshot, None, None
+            touched, muted, self.vol_touched, self.vol_muted = self.vol_touched, self.vol_muted, False, False
             if not snap:
                 return
             lms_url, player = snap["lms"], snap["player"]
             st = await lms.status(lms_url, player)
             if fragment not in st["url"]:         # the player plays something else now – hands off
                 return
+            if touched and snap.get("volume") is not None:     # first the old volume (only if the phone's keys changed
+                if muted:                                      # it), so the old playback never starts at the wrong level
+                    await lms.command(lms_url, player, ["mixer", "muting", "0"])
+                await lms.command(lms_url, player, ["mixer", "volume", str(snap["volume"])])
             await lms.stop_preview(lms_url, player)
             await asyncio.sleep(1)
             st = await lms.status(lms_url, player)

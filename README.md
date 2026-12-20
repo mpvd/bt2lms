@@ -76,6 +76,12 @@ player, so you can check the chain without a phone.
 always passes the sound on at full level and you set the volume at the player. Off: the phone controls the volume. This
 works with phones that hand their volume to the speaker (Android: "absolute volume", the default).
 
+Below it, **Volume keys control the player** (shown while 100 % is on, on by default): the phone's volume keys and slider then
+set the volume of the LMS player instead (its display shows it), while the sound stays unattenuated. On connect the phone's
+slider is set to the player's current volume; only real key presses reach the player, never the value the phone reports
+when it connects or the echo of that setting. When the phone leaves, the player gets its old volume back (only if the keys
+changed it). Off: the keys have no effect.
+
 **As an app on the phone:** Chrome offers *Install app* only over **HTTPS** (e.g. behind a reverse proxy with a certificate;
 switch response buffering off there, the live status uses Server-Sent Events). Over plain HTTP you get a shortcut only.
 
@@ -84,7 +90,8 @@ switch response buffering off there, the live status uses Server-Sent Events). O
 - **Delay of about 2–5 seconds.** Fine for music, not for video.
 - **Sound is compressed twice** (SBC from the phone, then MP3 to the LMS). Good enough for casual listening.
 - **SBC only.** Debian's BlueALSA is built without AAC, so phones negotiate SBC.
-- One phone at a time. The phone's volume keys do not change the player's volume.
+- One phone at a time. The volume keys control the player only on phones that use absolute volume; they have 15 steps
+  (about 7 % per key press).
 - The web interface and the stream have no encryption of their own.
 
 ## Troubleshooting

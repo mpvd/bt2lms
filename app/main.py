@@ -38,6 +38,7 @@ DEFAULTS = {
     "auto_play": True,        # start the player on connect; off = start when audio arrives
     "stream_url": "",         # empty = detect automatically
     "phone_volume": [],       # MACs whose own volume slider counts; all others always get 100 %
+    "player_volume_off": [],  # MACs (at 100 %) whose volume keys do NOT control the player; all others do
 }
 
 
@@ -113,6 +114,15 @@ class App:
                 d["full_volume"] = full
         self.notify()
 
+    def set_player_volume(self, mac: str, on: bool):
+        macs = [m for m in self.settings["player_volume_off"] if m != mac]
+        self.settings["player_volume_off"] = macs if on else macs + [mac]
+        self.save()
+        for d in self.bt["paired"]:
+            if d["mac"].upper() == mac:
+                d["player_volume"] = on
+        self.notify()
+
     def notify(self):
         for q in self.events:
             q.put_nowait(1)
@@ -185,10 +195,14 @@ async def api_device_remove(request):
 
 @routes.put("/api/devices/{mac}")
 async def api_device_set(request):
-    """{"full_volume": bool}: on = always 100 %, off = the phone's volume slider counts."""
+    """{"full_volume": bool}: on = always 100 %, off = the phone's volume slider counts.
+    {"player_volume": bool}: with 100 %, the phone's volume keys control the player's volume."""
     mac = request.match_info["mac"].upper()
-    full = bool((await request.json()).get("full_volume", True))
-    S.set_full_volume(mac, full)
+    data = await request.json()
+    if "full_volume" in data or "player_volume" not in data:
+        S.set_full_volume(mac, bool(data.get("full_volume", True)))
+    if "player_volume" in data:
+        S.set_player_volume(mac, bool(data["player_volume"]))
     return web.json_response({"ok": True})
 
 

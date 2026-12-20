@@ -74,6 +74,12 @@ Ziel-Player, damit man die Kette ohne Handy prüfen kann.
 bt2lms gibt den Ton immer mit voller Lautstärke weiter, die Lautstärke stellt man am Player ein. Aus: Das Handy regelt die
 Lautstärke. Das klappt bei Handys, die ihre Lautstärke an den Lautsprecher übergeben (Android: „absolute Lautstärke“, Standard).
 
+Darunter **Lautstärketasten steuern den Player** (sichtbar, solange „Immer 100 %“ an ist, standardmäßig an): Die Lautstärketasten
+und der Regler am Handy stellen dann die Lautstärke des LMS-Players ein (sein Display zeigt sie), der Ton bleibt ungedämpft.
+Beim Verbinden wird der Regler am Handy auf die aktuelle Player-Lautstärke gestellt; nur echte Tastendrücke erreichen den
+Player, nie der Wert, den das Handy beim Verbinden meldet, oder das Echo dieser Einstellung. Geht das Handy, bekommt der Player
+seine alte Lautstärke zurück (nur wenn die Tasten sie geändert haben). Aus: Die Tasten wirken nicht.
+
 **Als App aufs Handy:** Chrome bietet *App installieren* nur über **HTTPS** an (z. B. hinter einem Reverseproxy mit Zertifikat;
 dort die Pufferung der Antworten abschalten, der Live-Status nutzt Server-Sent Events). Über reines HTTP gibt es nur eine Verknüpfung.
 
@@ -82,7 +88,8 @@ dort die Pufferung der Antworten abschalten, der Live-Status nutzt Server-Sent E
 - **Verzögerung ca. 2–5 Sekunden.** Für Musik gut, für Video nicht.
 - **Doppelt komprimiert** (SBC vom Handy, dann MP3 zum LMS). Fürs Nebenbeihören gut genug.
 - **Nur SBC.** Das BlueALSA von Debian ist ohne AAC gebaut, deshalb handeln Handys SBC aus.
-- Ein Handy zur Zeit. Die Lautstärketasten des Handys ändern nicht die Lautstärke des Players.
+- Ein Handy zur Zeit. Die Lautstärketasten steuern den Player nur bei Handys mit absoluter Lautstärke; sie haben 15 Stufen
+  (ca. 7 % pro Tastendruck).
 - Weboberfläche und Stream sind nicht verschlüsselt.
 
 ## Fehlersuche
