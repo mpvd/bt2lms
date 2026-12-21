@@ -188,7 +188,8 @@ class Bluetooth:
             await asyncio.sleep(0.1)
         await self.spawn("/usr/libexec/bluetooth/bluetoothd", "-n")
         await asyncio.sleep(1)
-        await self.spawn("bluealsa", "-p", "a2dp-sink", "--loglevel=info")
+        # aptX and aptX HD are off by default; phones that offer them prefer them over SBC
+        await self.spawn("bluealsa", "-p", "a2dp-sink", "-c", "aptX", "-c", "aptX-HD", "--loglevel=info")
         self.bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
         self.bus.export(AGENT_PATH, Agent(self))
         self.bus.add_message_handler(self.on_signal)
@@ -430,11 +431,12 @@ class Bluetooth:
         S, bt = self.S, self.S.bt
         rate, ch = int(val(p, "Sampling", 44100)), int(val(p, "Channels", 2))
         codec = val(p, "Codec", "")
-        log.info("connected: %s, %s %d Hz %d ch (%s)", device, codec, rate, ch, val(p, "Format"))
+        fmt = int(val(p, "Format", 0x8210))  # BlueALSA: bit 15 signed, bits 8-11 bytes per sample, 0-7 bits
+        log.info("connected: %s, %s %d Hz %d ch (%#x)", device, codec, rate, ch, fmt)
         self.session = {"pcm": path, "rate": rate, "bitrate": S.settings["bitrate"], "device": device,
                         "started": False, "filter": KeyFilter(time.monotonic())}
-        self.session["task"] = asyncio.create_task(self.pipeline(self.session, rate, ch))
-        bt["device"], bt["codec"] = device, str(codec).upper()
+        self.session["task"] = asyncio.create_task(self.pipeline(self.session, rate, ch, fmt))
+        bt["device"], bt["codec"] = device, str(codec).replace("-", " ")  # "aptX HD"
         S.notify()
         await S.player.bt_connected(self.playlist_url(), device)
 
@@ -459,7 +461,7 @@ class Bluetooth:
         self.S.notify()
         self.S.player.bt_disconnected()
 
-    async def pipeline(self, ses, rate, ch):
+    async def pipeline(self, ses, rate, ch, fmt=0x8210):
         """bluealsa-cli open <pcm> | (+silence when nothing arrives) | lame -> Broadcaster."""
         S = self.S
         lame = pcm = None
@@ -480,7 +482,9 @@ class Bluetooth:
             # Audio clock: frames handed to lame vs. frames the wall clock says are due. Radio gaps are
             # filled with silence only as far as we are behind, and late bursts are trimmed once we run
             # ahead, so Bluetooth jitter cannot pile up as extra latency at the player.
-            frame = 2 * ch
+            width = (fmt >> 8) & 0xF or 2      # bytes per sample: 2 (SBC, aptX), 4 (aptX HD: 24 bit in 32)
+            hi = ((fmt & 0xFF) - 16) // 8      # where the upper 16 bits of a wider sample start
+            frame = width * ch
             t0 = time.monotonic()
             sent = 0
             while True:
@@ -489,6 +493,10 @@ class Bluetooth:
                     if not data:
                         raise RuntimeError("PCM closed")
                     data = data[:len(data) // frame * frame]
+                    if width != 2:                 # lame gets 16 bit: keep the upper 16 bits of each sample
+                        out = bytearray(len(data) // width * 2)
+                        out[0::2], out[1::2] = data[hi::width], data[hi + 1::width]
+                        data = bytes(out)
                     if ch == 1:                    # lame wants stereo: double every sample
                         out = bytearray(len(data) * 2)
                         out[0::4], out[1::4], out[2::4], out[3::4] = data[0::2], data[1::2], data[0::2], data[1::2]

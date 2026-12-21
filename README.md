@@ -10,6 +10,7 @@ phone ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3 stream) ─
 ```
 
 - **One container**, no sound card, no Icecast, no ffmpeg. About 190 MB.
+- **Codecs aptX HD, aptX and SBC**: the phone picks the best one it supports.
 - **Web interface** (dark mode, German/English, phone first, installable as an app): status, pairing, settings.
 - **Safe pairing**: the box is visible only for 120 s after you press the button, and a pairing is accepted only after
   you confirmed the 6-digit code in the web interface (numeric comparison). Nobody next door can pair.
@@ -88,8 +89,7 @@ switch response buffering off there, the live status uses Server-Sent Events). O
 ## Limits
 
 - **Delay of about 2–5 seconds.** Fine for music, not for video.
-- **Sound is compressed twice** (SBC from the phone, then MP3 to the LMS). Good enough for casual listening.
-- **SBC only.** Debian's BlueALSA is built without AAC, so phones negotiate SBC.
+- **Sound is compressed twice** (Bluetooth codec from the phone, then MP3 to the LMS).
 - One phone at a time. The volume keys control the player only on phones that use absolute volume; they have 15 steps
   (about 7 % per key press).
 - The web interface and the stream have no encryption of their own.

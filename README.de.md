@@ -10,6 +10,7 @@ Handy ──Bluetooth A2DP──▶ bt2lms (BlueZ + BlueALSA ▶ MP3-Stream) ─
 ```
 
 - **Ein Container**, keine Soundkarte, kein Icecast, kein ffmpeg. Rund 190 MB.
+- **Codecs aptX HD, aptX und SBC**: Das Handy wählt den besten, den es kann.
 - **Weboberfläche** (Dark Mode, Deutsch/Englisch, mobil zuerst, als App installierbar): Status, Koppeln, Einstellungen.
 - **Sicheres Koppeln**: Die Box ist nur 120 s nach dem Knopfdruck sichtbar, und eine Kopplung gilt erst, nachdem du den
   6-stelligen Code in der Weboberfläche bestätigt hast (Zahlenvergleich). Der Nachbar kann sich nicht dazwischenkoppeln.
@@ -86,8 +87,7 @@ dort die Pufferung der Antworten abschalten, der Live-Status nutzt Server-Sent E
 ## Grenzen
 
 - **Verzögerung ca. 2–5 Sekunden.** Für Musik gut, für Video nicht.
-- **Doppelt komprimiert** (SBC vom Handy, dann MP3 zum LMS). Fürs Nebenbeihören gut genug.
-- **Nur SBC.** Das BlueALSA von Debian ist ohne AAC gebaut, deshalb handeln Handys SBC aus.
+- **Doppelt komprimiert** (Bluetooth-Codec vom Handy, dann MP3 zum LMS).
 - Ein Handy zur Zeit. Die Lautstärketasten steuern den Player nur bei Handys mit absoluter Lautstärke; sie haben 15 Stufen
   (ca. 7 % pro Tastendruck).
 - Weboberfläche und Stream sind nicht verschlüsselt.
